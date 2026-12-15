@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "De la Outbox a la cola de errores",
+    "output": "rabbitmq.html",
+    "locale": "es",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
+      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "pub",
+      "label": "Publicador",
+      "sublabel": "API · Outbox",
+      "type": "backend",
+      "brand": "dotnet",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/DependencyInjection.cs",
+          "line": 27,
+          "end_line": 27
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 47,
+          "end_line": 85
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 104,
+          "end_line": 110
+        }
+      ],
+      "pos": [
+        35,
+        83
+      ],
+      "size": [
+        125,
+        64
+      ]
+    },
+    {
+      "id": "topic",
+      "label": "bookings.events",
+      "sublabel": "Exchange · topic",
+      "type": "messagebus",
+      "brand": "rabbitmq",
+      "sources": [
+        {
+          "path": "src/Bookings.Contracts/BookingRoutes.cs",
+          "line": 5,
+          "end_line": 11
+        },
+        {
+          "path": "src/Bookings.Messaging/BookingTopology.cs",
+          "line": 10,
+          "end_line": 22
+        }
+      ],
+      "pos": [
+        220,
+        83
+      ],
+      "size": [
+        166,
+        64
+      ]
+    },
+    {
+      "id": "queue",
+      "label": "Cola principal",
+      "sublabel": "bookings.notifications",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "src/Bookings.Contracts/BookingRoutes.cs",
+          "line": 5,
+          "end_line": 11
+        },
+        {
+          "path": "src/Bookings.Messaging/BookingTopology.cs",
+          "line": 10,
+          "end_line": 22
+        }
+      ],
+      "pos": [
+        492,
+        83
+      ],
+      "size": [
+        162,
+        64
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "Worker",
+      "sublabel": "ACK tras persistir",
+      "type": "backend",
+      "brand": "dotnet",
+      "sources": [
+        {
+          "path": "src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs",
+          "line": 63,
+          "end_line": 106
+        },
+        {
+          "path": "src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs",
+          "line": 25,
+          "end_line": 30
+        }
+      ],
+      "pos": [
+        748,
+        83
+      ],
+      "size": [
+        137,
+        64
+      ]
+    },
+    {
+      "id": "dead",
+      "label": "bookings.dead",
+      "sublabel": "Exchange · direct",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "src/Bookings.Messaging/BookingTopology.cs",
+          "line": 10,
+          "end_line": 22
+        },
+        {
+          "path": "src/Bookings.Contracts/BookingRoutes.cs",
+          "line": 5,
+          "end_line": 11
+        },
+        {
+          "path": "src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs",
+          "line": 63,
+          "end_line": 106
+        }
+      ],
+      "pos": [
+        491,
+        233
+      ],
+      "size": [
+        164,
+        64
+      ]
+    },
+    {
+      "id": "dlq",
+      "label": "DLQ",
+      "sublabel": "bookings.notifications.dlq",
+      "type": "messagebus",
+      "sources": [
+        {
+          "path": "src/Bookings.Messaging/BookingTopology.cs",
+          "line": 10,
+          "end_line": 22
+        },
+        {
+          "path": "src/Bookings.Contracts/BookingRoutes.cs",
+          "line": 5,
+          "end_line": 11
+        }
+      ],
+      "pos": [
+        210,
+        233
+      ],
+      "size": [
+        186,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "pub-topic",
+      "from": "pub",
+      "to": "topic",
+      "label": "V1",
+      "variant": "dashed"
+    },
+    {
+      "id": "topic-queue",
+      "from": "topic",
+      "to": "queue",
+      "label": "Dos claves V1"
+    },
+    {
+      "id": "queue-worker",
+      "from": "queue",
+      "to": "worker",
+      "label": "Entrega"
+    },
+    {
+      "id": "queue-dead",
+      "from": "queue",
+      "to": "dead",
+      "label": "Sin reencolar",
+      "variant": "dashed"
+    },
+    {
+      "id": "dead-dlq",
+      "from": "dead",
+      "to": "dlq",
+      "label": "notification.failed"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "RabbitMQ",
+      "wraps": [
+        "topic",
+        "queue",
+        "dead",
+        "dlq"
+      ]
+    }
+  ]
+}

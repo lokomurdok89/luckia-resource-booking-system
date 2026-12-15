@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Referencias directas de compilación",
+    "output": "dependencies.html",
+    "locale": "es",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
+      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "api",
+      "label": "Api",
+      "sublabel": "Composición",
+      "type": "backend",
+      "brand": "dotnet",
+      "sources": [
+        {
+          "path": "src/Bookings.Api/Bookings.Api.csproj",
+          "line": 10,
+          "end_line": 10
+        }
+      ],
+      "pos": [
+        38,
+        79
+      ],
+      "size": [
+        112,
+        64
+      ]
+    },
+    {
+      "id": "infra",
+      "label": "Infrastructure",
+      "sublabel": "Adaptadores",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/Bookings.Infrastructure.csproj",
+          "line": 11,
+          "end_line": 12
+        }
+      ],
+      "pos": [
+        201,
+        79
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "app",
+      "label": "Application",
+      "sublabel": "Casos de uso",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Application/Bookings.Application.csproj",
+          "line": 9,
+          "end_line": 9
+        },
+        {
+          "path": "src/Bookings.Application/DependencyInjection.cs",
+          "line": 16,
+          "end_line": 21
+        }
+      ],
+      "pos": [
+        424,
+        79
+      ],
+      "size": [
+        139,
+        64
+      ]
+    },
+    {
+      "id": "domain",
+      "label": "Domain",
+      "sublabel": "Reglas de Booking",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Domain/Bookings.Domain.csproj",
+          "line": 1,
+          "end_line": 4
+        },
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 8,
+          "end_line": 16
+        }
+      ],
+      "pos": [
+        617,
+        79
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "contracts",
+      "label": "Contracts",
+      "sublabel": "Mensajes V1",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Contracts/Bookings.Contracts.csproj",
+          "line": 1,
+          "end_line": 4
+        },
+        {
+          "path": "src/Bookings.Contracts/BookingRoutes.cs",
+          "line": 5,
+          "end_line": 11
+        }
+      ],
+      "pos": [
+        425,
+        218
+      ],
+      "size": [
+        137,
+        64
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "Worker",
+      "sublabel": "Notifications.Worker",
+      "type": "backend",
+      "brand": "dotnet",
+      "sources": [
+        {
+          "path": "src/Bookings.Notifications.Worker/Bookings.Notifications.Worker.csproj",
+          "line": 12,
+          "end_line": 12
+        }
+      ],
+      "pos": [
+        198,
+        218
+      ],
+      "size": [
+        156,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "api-infra",
+      "from": "api",
+      "to": "infra"
+    },
+    {
+      "id": "infra-app",
+      "from": "infra",
+      "to": "app"
+    },
+    {
+      "id": "app-domain",
+      "from": "app",
+      "to": "domain"
+    },
+    {
+      "id": "infra-contracts",
+      "from": "infra",
+      "to": "contracts"
+    },
+    {
+      "id": "worker-contracts",
+      "from": "worker",
+      "to": "contracts"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Núcleo hexagonal",
+      "wraps": [
+        "app",
+        "domain"
+      ]
+    }
+  ]
+}

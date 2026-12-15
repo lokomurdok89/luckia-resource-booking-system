@@ -1,8 +1,8 @@
 # Luckia · Matriz de cumplimiento
 
-Las capturas del [resumen de 1:15](demo/luckia-resumen.mp4) corresponden a **bc9947b**. El cierre recoge las 60 pruebas verificadas en **8696dd0**. [Arranque](../README.md#arranque) · [Pruebas](../README.md#pruebas) · [Contrato](contract.md).
+Las capturas del [resumen de 1:15](../README.md#demostración) corresponden a **bc9947b**. El cierre recoge las 60 pruebas verificadas en **8696dd0**. [Arranque](../README.md#arranque) · [Pruebas](../README.md#pruebas) · [Contrato](contract.md).
 
-**Cómo leer la evidencia:** «prueba» significa que se ejecutó la suite o el escenario indicado; «inspección» identifica código o documentación revisados sin atribuirles una prueba específica. Las marcas de tiempo corresponden al resumen. No se han ejecutado jobs en GitHub ni publicado el repositorio.
+**Cómo leer la evidencia:** «prueba» significa que se ejecutó la suite o el escenario indicado; «inspección» identifica código o documentación revisados sin atribuirles una prueba específica. Las marcas de tiempo corresponden al resumen. La [ejecución #1](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/runs/49644429843) de `6341aae` superó las 60 pruebas y la traza, pero falló al recuperar RabbitMQ en el ensayo adicional.
 
 ## Ejecución local
 
@@ -12,12 +12,12 @@ Las capturas del [resumen de 1:15](demo/luckia-resumen.mp4) corresponden a **bc9
 | Angular | Build de producción y 18/18 pruebas con Chrome Headless | `npm --prefix web ci`, `npm --prefix web run build`, `npm --prefix web test` |
 | Navegador | 4/4 Playwright con Chrome y la API real en Compose. | [Preparar navegador](../README.md#pruebas) y `node scripts/e2e.mjs` |
 | Telemetría | Jaeger devolvió un árbol conectado HTTP → productor → consumidor de dos servicios. También se observó tras recuperar el broker. | [Comprobación automática](../scripts/e2e.mjs) y resumen 01:01 |
-| Resiliencia | HTTP 200 con 1 pendiente; publicación y persistencia a los 709 ms de iniciar el sondeo tras restaurar el broker. Duplicado detectado en 372 ms, 1 fila. JSON inválido, V1 incompleto y fallo de escritura a DLQ; 3 intentos para el último. | [Ensayo aislado](../scripts/verify-messaging.mjs). Son tiempos observados, no garantías. |
+| Resiliencia | HTTP 200 con un evento pendiente. Tras recuperar RabbitMQ se publicó y persistió. El duplicado dejó una sola fila. JSON inválido, V1 incompleto y fallo de persistencia acabaron en DLQ; el último tras tres intentos. Se recuperó PostgreSQL. | [Ensayo aislado](../scripts/verify-messaging.mjs) superado en local con la corrección de `0adea30`. |
 | Rechazo de publicación | Una ruta sin enlace deja pendientes dos eventos de esa reserva; otra avanza. Tras corregir la ruta y adelantar el reloj de prueba, se reciben ambos en orden sin reiniciar la API. | [OutboxRejectionTests](../tests/Bookings.Api.IntegrationTests/Messaging/OutboxRejectionTests.cs) con PostgreSQL y RabbitMQ reales. |
 | Entrega limpia | En **bc9947b**: seis servicios; tres semillas futuras con los mismos IDs tras reiniciar la API. Swagger con 5 operaciones, preflight CORS y health correctos. | Exportación `git archive`, sin `.env` ni artefactos de build, e instrucciones del [README](../README.md#arranque) con puertos y volúmenes independientes. |
-| Pipeline | [Workflow](../.github/workflows/ci.yml) validado con actionlint 1.7.7. Los comandos de build y comprobación pasaron localmente. | GitHub Actions necesita un remoto y una ejecución posterior. |
+| Pipeline | El runner no admitía `start --wait`. Ambos servicios vuelven con `up --no-deps --no-recreate --wait --wait-timeout 150`, sin omitir sus controles de salud. | [Workflow](../.github/workflows/ci.yml) · [Ejecuciones por revisión](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/workflows/ci.yml) |
 
-En el host de validación se agotaron las subredes automáticas de Docker. Para las pilas nuevas se usaron subredes privadas libres mediante overrides de red locales, sin cambios en los servicios distribuidos ni en las redes existentes. Las pruebas con servicios externos requieren Docker. Es una exportación limpia en el mismo equipo, no una reinstalación del sistema operativo.
+En `0adea30` se repitieron las 60 pruebas y el ensayo de resiliencia. Docker agotó sus subredes automáticas. La ejecución final de Playwright usó una subred privada explícita para `luckia-e2e`, sin alterar los tiempos de espera ni las comprobaciones. La exportación limpia de `bc9947b` se hizo en el mismo equipo, no en una reinstalación del sistema operativo.
 
 ## §§1–3 · Objetivo, alcance y dominio
 
@@ -77,9 +77,9 @@ Las referencias E2E corresponden al [recorrido funcional](../web/e2e/bookings-wo
 | B2 · Arquitectura | Verificado. NetArchTest y lista de referencias permitidas aplicada a ensamblados y ProjectReference, incluso sin uso. Véase §4. |
 | B3 · OpenTelemetry | Verificado. [Contexto AMQP](../src/Bookings.Messaging/BookingTracing.cs), [WAF hasta el broker](../tests/Bookings.Api.IntegrationTests/Messaging/OutboxTracingTests.cs), [Jaeger hasta el Worker](../scripts/e2e.mjs). |
 | B4 · Concurrencia | Verificado. [Tres pruebas](../tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs): barrera tras la consulta de solape, bloqueo de recurso y mismo ID. Dos IDs incompatibles: 200/409, una Confirmed con evento y una Pending sin evento. Resumen 00:29. |
-| B5 · CI y E2E | Implementado. [GitHub Actions](../.github/workflows/ci.yml) con build, tests y navegador; [Playwright](../web/e2e/) ejecutado localmente. La ejecución alojada queda pendiente de publicación autorizada. |
+| B5 · CI y E2E | [GitHub Actions](../.github/workflows/ci.yml) compila y ejecuta las suites. [Playwright](../web/e2e/) pasó las cuatro pruebas en local y en GitHub. La última etapa adicional se informa por separado. |
 
-**§11.** [README](../README.md): variante Angular, comandos, semillas, estructura, dos diagramas Mermaid, topología, declaración de IA, límites y mejoras. [Cinco mini-ADR](../README.md#decisiones): validación, mediador, solape, Outbox y tabla. [Compose](../docker-compose.yml) incluye consola, API, Worker, web y Jaeger. Historial incremental consultable con `git log --oneline`. No hay acceso remoto del evaluador en esta entrega local.
+**§11.** [README](../README.md): variante Angular, comandos, semillas, estructura, dos diagramas Mermaid, topología, declaración de IA, límites y mejoras. [Cinco mini-ADR](../README.md#decisiones): validación, mediador, solape, Outbox y tabla. [Compose](../docker-compose.yml) incluye consola, API, Worker, web y Jaeger. Historial incremental consultable con `git log --oneline`. Para consultar el repositorio privado y sus ejecuciones se necesita acceso en GitHub.
 
 **Comprobaciones complementarias.** Con un UUID inexistente, detalle, confirmación y cancelación devolvieron 404 con `booking.not_found`. Revisión independiente de backend y Angular: se corrigieron la política de origen del hub, la revisión de referencias no usadas y el refresco de enlaces con UUID compacto. Ambos bloques se revalidaron sin hallazgos bloqueantes. Las auditorías de NuGet y `npm audit --omit=dev` no informaron vulnerabilidades conocidas. En el árbol completo de npm permanecen 17 alertas moderadas y 1 alta de desarrollo; no se forzaron actualizaciones incompatibles.
 

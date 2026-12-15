@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "MediatR · comandos y consultas",
+    "output": "cqrs.html",
+    "locale": "es",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
+      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "api",
+      "label": "Controlador",
+      "sublabel": "ISender.Send",
+      "type": "backend",
+      "brand": "dotnet",
+      "sources": [
+        {
+          "path": "src/Bookings.Api/Controllers/BookingsController.cs",
+          "line": 23,
+          "end_line": 60
+        }
+      ],
+      "pos": [
+        52,
+        84
+      ],
+      "size": [
+        141,
+        64
+      ]
+    },
+    {
+      "id": "log",
+      "label": "LoggingBehavior",
+      "sublabel": "Mide la duración",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Application/DependencyInjection.cs",
+          "line": 16,
+          "end_line": 21
+        },
+        {
+          "path": "src/Bookings.Application/Behaviors/LoggingBehavior.cs",
+          "line": 6,
+          "end_line": 18
+        }
+      ],
+      "pos": [
+        255,
+        84
+      ],
+      "size": [
+        169,
+        64
+      ]
+    },
+    {
+      "id": "val",
+      "label": "ValidationBehavior",
+      "sublabel": "Errores por campo",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Application/DependencyInjection.cs",
+          "line": 16,
+          "end_line": 21
+        },
+        {
+          "path": "src/Bookings.Application/Behaviors/ValidationBehavior.cs",
+          "line": 7,
+          "end_line": 22
+        }
+      ],
+      "pos": [
+        494,
+        84
+      ],
+      "size": [
+        186,
+        64
+      ]
+    },
+    {
+      "id": "write",
+      "label": "Comandos",
+      "sublabel": "Repositorio y agregado",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Application/Features/Bookings/CreateBooking/CreateBookingHandler.cs",
+          "line": 14,
+          "end_line": 19
+        },
+        {
+          "path": "src/Bookings.Application/Features/Bookings/ConfirmBooking/ConfirmBookingHandler.cs",
+          "line": 14,
+          "end_line": 22
+        },
+        {
+          "path": "src/Bookings.Application/Features/Bookings/CancelBooking/CancelBookingHandler.cs",
+          "line": 14,
+          "end_line": 18
+        }
+      ],
+      "pos": [
+        348,
+        236
+      ],
+      "size": [
+        164,
+        64
+      ]
+    },
+    {
+      "id": "unit",
+      "label": "Unit of Work",
+      "sublabel": "Guarda cambios",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs",
+          "line": 15,
+          "end_line": 35
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Repositories/BookingRepository.cs",
+          "line": 12,
+          "end_line": 18
+        }
+      ],
+      "pos": [
+        344,
+        348
+      ],
+      "size": [
+        172,
+        64
+      ]
+    },
+    {
+      "id": "read",
+      "label": "Consultas",
+      "sublabel": "Listado · detalle",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Application/Features/Bookings/GetBookings/GetBookingsHandler.cs",
+          "line": 7,
+          "end_line": 9
+        },
+        {
+          "path": "src/Bookings.Application/Features/Bookings/GetBookingById/GetBookingByIdHandler.cs",
+          "line": 9,
+          "end_line": 13
+        }
+      ],
+      "pos": [
+        593,
+        236
+      ],
+      "size": [
+        141,
+        64
+      ]
+    },
+    {
+      "id": "store",
+      "label": "Read store",
+      "sublabel": "Sin seguimiento EF",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Repositories/BookingReadStore.cs",
+          "line": 13,
+          "end_line": 41
+        }
+      ],
+      "pos": [
+        590,
+        348
+      ],
+      "size": [
+        147,
+        64
+      ]
+    },
+    {
+      "id": "pg",
+      "label": "PostgreSQL",
+      "sublabel": "Una sola base",
+      "type": "database",
+      "brand": "postgresql",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs",
+          "line": 15,
+          "end_line": 35
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 12,
+          "end_line": 16
+        }
+      ],
+      "pos": [
+        64,
+        310
+      ],
+      "size": [
+        162,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "api-log",
+      "from": "api",
+      "to": "log"
+    },
+    {
+      "id": "log-val",
+      "from": "log",
+      "to": "val"
+    },
+    {
+      "id": "val-write",
+      "from": "val",
+      "to": "write",
+      "label": "Válido"
+    },
+    {
+      "id": "val-read",
+      "from": "val",
+      "to": "read",
+      "label": "Válida"
+    },
+    {
+      "id": "write-unit",
+      "from": "write",
+      "to": "unit"
+    },
+    {
+      "id": "read-store",
+      "from": "read",
+      "to": "store"
+    },
+    {
+      "id": "unit-pg",
+      "from": "unit",
+      "to": "pg",
+      "label": "Commit"
+    },
+    {
+      "id": "store-pg",
+      "from": "store",
+      "to": "pg",
+      "label": "SELECT",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Pipeline · MediatR",
+      "wraps": [
+        "log",
+        "val"
+      ]
+    }
+  ]
+}

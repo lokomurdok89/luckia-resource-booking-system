@@ -2,13 +2,18 @@
 
 [Volver al README](../../README.md#arquitectura) · [Contrato](../contract.md) · [Matriz de pruebas](../cumplimiento.md)
 
-[Dependencias](#dependencias) · [CQRS](#cqrs) · [Estados](#estados) · [RabbitMQ](#rabbitmq) · [Jaeger](#seguir-una-reserva-en-jaeger) · [Desarrollo local](#desarrollo-local) · [Entornos de prueba](#entornos-de-prueba)
+[Dependencias](#dependencias) · [CQRS](#cqrs) · [Estados](#estados) · [RabbitMQ](#rabbitmq) · [Jaeger](#seguir-una-reserva-en-jaeger) · [Desarrollo local](#desarrollo-local) · [Entornos de prueba](#entornos-de-prueba) · [Diagramas](#diagramas-editables)
 
 La [secuencia principal](../../README.md#qué-garantiza-una-confirmación) sigue una reserva desde el navegador hasta el Worker. Esta guía detalla las dependencias y explica cómo comprobar cada paso.
 
 ## Dependencias
 
 Cada flecha indica una referencia directa `ProjectReference` desde el proyecto que la declara. Se omite el prefijo `Bookings.`. **No son llamadas en ejecución.**
+
+[![Api referencia Infrastructure, que depende de Application y Contracts. Application referencia Domain y el Worker solo Contracts.](archify/dependencies.png)](archify/dependencies.png)
+
+<details>
+<summary>Ver diagrama Mermaid y fuente de Archify</summary>
 
 ```mermaid
 flowchart TB
@@ -18,6 +23,10 @@ flowchart TB
     Infrastructure --> Contracts
     Worker["Notifications.Worker"] --> Contracts
 ```
+
+[Diseño editable de Archify](archify/dependencies.json)
+
+</details>
 
 - [Api](../../src/Bookings.Api/Bookings.Api.csproj) registra las capas y usa tipos de Application y Domain disponibles de forma transitiva. [Infrastructure](../../src/Bookings.Infrastructure/Bookings.Infrastructure.csproj) implementa los puertos y materializa los contratos V1.
 - [Application](../../src/Bookings.Application/Bookings.Application.csproj) solo referencia [Domain](../../src/Bookings.Domain/Bookings.Domain.csproj) entre los proyectos propios. El dominio no depende de EF, HTTP ni MediatR.
@@ -29,6 +38,11 @@ flowchart TB
 ## CQRS
 
 El [controlador](../../src/Bookings.Api/Controllers/BookingsController.cs) adapta cada entrada a una petición de MediatR. Las flechas representan la ruta de ejecución, no las referencias anteriores.
+
+[![El registro de tiempos y la validación preceden a cada handler. Las escrituras usan la unidad de trabajo y las consultas leen sin seguimiento.](archify/cqrs.png)](archify/cqrs.png)
+
+<details>
+<summary>Ver diagrama Mermaid y fuente de Archify</summary>
 
 ```mermaid
 flowchart TB
@@ -43,6 +57,10 @@ flowchart TB
     S --> DB
 ```
 
+[Diseño editable de Archify](archify/cqrs.json)
+
+</details>
+
 **Entrada.** [LoggingBehavior](../../src/Bookings.Application/Behaviors/LoggingBehavior.cs) mide la duración incluso si hay error. [ValidationBehavior](../../src/Bookings.Application/Behaviors/ValidationBehavior.cs) ejecuta los validadores disponibles y acumula errores antes del handler. Hay validadores específicos de [alta](../../src/Bookings.Application/Features/Bookings/CreateBooking/CreateBookingValidator.cs) y [listado](../../src/Bookings.Application/Features/Bookings/GetBookings/GetBookingsValidator.cs). El agregado decide si admite una transición.
 
 **Escritura.** El [repositorio](../../src/Bookings.Infrastructure/Persistence/Repositories/BookingRepository.cs) bloquea la fila al cargarla para cambiar su estado. Al confirmar, el handler comprueba la transición antes del solape. La [unidad de trabajo](../../src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs) toma el bloqueo de recurso y despacha los eventos al [handler de dominio](../../src/Bookings.Application/Features/Bookings/Events/BookingDomainEventHandler.cs). Este pasa datos al puerto; el [adaptador](../../src/Bookings.Infrastructure/Messaging/BookingEventOutbox.cs) serializa el V1 en el mismo contexto EF. Solo entonces se guarda y confirma la transacción.
@@ -53,6 +71,11 @@ flowchart TB
 
 La reserva nace en `Pending`. Puede confirmarse o cancelarse. Una vez en `Confirmed`, solo admite la cancelación. `Cancelled` es un estado terminal.
 
+[![De pendiente a confirmada si no hay solape. Se puede cancelar desde ambos estados.](archify/lifecycle.png)](archify/lifecycle.png)
+
+<details>
+<summary>Ver diagrama Mermaid y fuente de Archify</summary>
+
 ```mermaid
 stateDiagram-v2
     [*] --> Pending : Crear
@@ -62,6 +85,10 @@ stateDiagram-v2
     Cancelled --> [*]
 ```
 
+[Diseño editable de Archify](archify/lifecycle.json)
+
+</details>
+
 [Booking](../../src/Bookings.Domain/Entities/Booking.cs) exige un inicio futuro al crear. [DateRange](../../src/Bookings.Domain/ValueObjects/DateRange.cs) normaliza a UTC y microsegundos. Para el mismo recurso, hay intersección cuando `otro.inicio < fin` y `otro.fin > inicio`. La [Specification](../../src/Bookings.Domain/Specifications/ConfirmedOverlappingBookingSpec.cs) excluye el propio ID y solo considera otras confirmadas.
 
 Un solape devuelve `409 booking.overlap` y deja la solicitud pendiente. Una transición inválida devuelve `422 booking.invalid_transition`. Ninguna genera un evento nuevo. `BookingCreated` es interno; confirmación y cancelación sí tienen contratos públicos.
@@ -69,6 +96,11 @@ Un solape devuelve `409 booking.overlap` y deja la solicitud pendiente. Una tran
 ## RabbitMQ
 
 Las dos claves V1 comparten cola. La ruta a la DLQ nace de un **rechazo del consumidor sin reencolado**, no de una caída del broker.
+
+[![El publicador envía a bookings.events. La cola de notificaciones entrega al Worker y deriva los rechazos sin reencolar a la DLQ.](archify/rabbitmq.png)](archify/rabbitmq.png)
+
+<details>
+<summary>Ver diagrama Mermaid y fuente de Archify</summary>
 
 ```mermaid
 flowchart TB
@@ -79,6 +111,10 @@ flowchart TB
     Q -.->|Rechazo sin reencolar| D["bookings.dead · direct"]
     D -->|notification.failed| DLQ["bookings.notifications.dlq"]
 ```
+
+[Diseño editable de Archify](archify/rabbitmq.json)
+
+</details>
 
 [El publicador y el consumidor declaran la misma topología](../../src/Bookings.Messaging/BookingTopology.cs). El primero usa mensajes persistentes, envío obligatorio y confirmaciones del broker. El segundo recibe un mensaje a la vez y envía ACK tras insertar o reconocer el duplicado.
 
@@ -144,3 +180,9 @@ Para detener los entornos que quedan activos sin borrar volúmenes:
 docker compose -p luckia-tests stop
 docker compose -p luckia-resilience stop
 ```
+
+## Diagramas editables
+
+Los seis [diseños de Archify](archify/) incluyen las referencias al código de `6341aae`. Las imágenes de 2400 px se capturaron con Playwright a partir de los HTML de Archify, con tipografía y colores ajustados para leerlas en GitHub. Pulsa una imagen para ampliarla. Cada desplegable conserva la vista Mermaid y enlaza su JSON editable.
+
+La secuencia de Archify muestra un orden posible tras el commit. Las ramas paralelas de Mermaid aclaran qué operaciones pueden adelantarse: la respuesta HTTP no espera al broker y el Worker puede recibir el evento antes del marcado de la Outbox.

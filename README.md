@@ -2,22 +2,23 @@
 
 Dos equipos solicitan la misma sala en horarios que se solapan. **Solo uno puede confirmar.** La otra reserva sigue pendiente y la API devuelve `409`. Si RabbitMQ está caído, la confirmación se guarda y la notificación espera.
 
-![.NET 8](https://img.shields.io/badge/.NET-8-176553?style=flat) ![Angular 20.3](https://img.shields.io/badge/Angular-20.3-176553?style=flat) ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-176553?style=flat) ![RabbitMQ 4.3.2](https://img.shields.io/badge/RabbitMQ-4.3.2-176553?style=flat)
+[![Bookings CI · main](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/workflows/ci.yml) ![.NET 8](https://img.shields.io/badge/.NET-8-176553?style=flat) ![Angular 20.3](https://img.shields.io/badge/Angular-20.3-176553?style=flat) ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-176553?style=flat) ![RabbitMQ 4.3.2](https://img.shields.io/badge/RabbitMQ-4.3.2-176553?style=flat)
 
-[Arranque](#arranque) · [Arquitectura](#arquitectura) · [Resiliencia](#concurrencia-y-resiliencia) · [60 pruebas](#pruebas) · [Bonus](#bonus) · [Decisiones](#decisiones) · [Documentación](#documentación)
+[Demo](#demostración) · [Arranque](#arranque) · [Arquitectura](#arquitectura) · [Resiliencia](#concurrencia-y-resiliencia) · [60 pruebas](#pruebas) · [Bonus](#bonus) · [ADR](#decisiones) · [Guía](docs/architecture/README.md)
 
 ## Demostración
 
 <p align="center">
-  <a href="docs/demo/luckia-resumen.mp4">
-    <img src="docs/demo/portada-resumen.png" width="640" alt="Ver la demo de 1:15: reservas solapadas, dos ventanas y recuperación de RabbitMQ">
+  <a href="https://github.com/lokomurdok89/luckia-resource-booking-system/raw/refs/heads/main/docs/demo/luckia-resumen.mp4">
+    <img src="docs/demo/portada-resumen.png" width="640" alt="Abrir el MP4 de 1:15: reservas solapadas, dos ventanas y recuperación de RabbitMQ">
   </a>
 </p>
 
 <p align="center">
-  <a href="docs/demo/luckia-resumen.mp4"><strong>Ver o descargar el vídeo · 1:15</strong></a><br>
-  MP4 · 1080p · Texto en español, sin audio
+  <a href="https://github.com/lokomurdok89/luckia-resource-booking-system/raw/refs/heads/main/docs/demo/luckia-resumen.mp4"><strong>Abrir el vídeo · 1:15</strong></a> · 1080p · Texto en español, sin audio
 </p>
+
+La portada enlaza al MP4 privado. Si se descarga, ábrelo en tu reproductor. Con el proyecto clonado, abre `docs/demo/luckia-resumen.mp4`.
 
 ## Arranque
 
@@ -58,6 +59,11 @@ Deja el listado abierto y confirma la tercera reserva desde otra ventana. La fil
 
 La API ejecuta los casos de uso y aloja el publicador de la Outbox. **El Worker es otro proceso**: consume eventos y registra una notificación simulada en su propio esquema. No envía correos.
 
+[![Angular usa la API por HTTP y recibe avisos SignalR. El publicador de la API envía los eventos de la Outbox a RabbitMQ y el Worker guarda las notificaciones.](docs/architecture/archify/system.png)](docs/architecture/archify/system.png)
+
+<details>
+<summary>Ver diagrama Mermaid y fuente de Archify</summary>
+
 ```mermaid
 flowchart TB
     accTitle: Servicios en ejecución y persistencia
@@ -76,7 +82,11 @@ flowchart TB
     N[("PostgreSQL<br/>Notificaciones")]
 ```
 
-Las flechas muestran **comunicación en ejecución**. Los cilindros representan tablas de una misma base. Las [referencias de compilación](docs/architecture/README.md#dependencias) siguen otra dirección: Infrastructure implementa los puertos de Application, que solo referencia Domain entre los proyectos de la solución.
+[Diseño editable de Archify](docs/architecture/archify/system.json)
+
+</details>
+
+**Pulsa cualquier diagrama para ampliarlo.** Las flechas muestran comunicación en ejecución. Los cilindros representan tablas de una misma base. Las [referencias de compilación](docs/architecture/README.md#dependencias) siguen otra dirección: Infrastructure implementa los puertos de Application, que solo referencia Domain entre los proyectos de la solución.
 
 | Carpeta | Responsabilidad |
 | --- | --- |
@@ -90,6 +100,11 @@ Las flechas muestran **comunicación en ejecución**. Los cilindros representan 
 ### Qué garantiza una confirmación
 
 El [handler](src/Bookings.Application/Features/Bookings/ConfirmBooking/ConfirmBookingHandler.cs) comprueba el estado y consulta la [Specification de solape](src/Bookings.Domain/Specifications/ConfirmedOverlappingBookingSpec.cs). Si la reserva puede confirmarse, el agregado registra `BookingConfirmed`. La [unidad de trabajo](src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs) despacha ese evento y guarda la reserva y el mensaje `BookingConfirmedV1` en **una sola transacción**.
+
+[![Tras el commit, el cliente recibe el estado confirmado. La publicación de la Outbox y el consumo no bloquean la respuesta.](docs/architecture/archify/sequence.png)](docs/architecture/archify/sequence.png)
+
+<details>
+<summary>Ver diagrama Mermaid y fuente de Archify</summary>
 
 ```mermaid
 ---
@@ -130,6 +145,10 @@ sequenceDiagram
     end
 ```
 
+[Diseño editable de Archify](docs/architecture/archify/sequence.json)
+
+</details>
+
 El `200` acredita el commit, no la entrega de la notificación. El broker puede entregar el mensaje antes de que la API marque la fila como procesada. Si falla el aviso de SignalR, el commit sigue siendo válido. Al reconectar, las vistas consultan de nuevo la API.
 
 ### Mensajería
@@ -155,7 +174,7 @@ Un mensaje sin ruta tampoco debe bloquear otras reservas. El publicador [aplaza 
 
 ## Pruebas
 
-**Resultados locales sobre `8696dd0`.** Las pruebas de integración usan PostgreSQL y RabbitMQ reales. No se cuentan dos veces las repeticiones de una suite.
+**60 de 60 pruebas superadas** en local (`0adea30`) y en la [ejecución #1 de GitHub Actions](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/runs/49644429843). Las pruebas de integración usan PostgreSQL y RabbitMQ reales. El estado del pipeline incluye además un ensayo de resiliencia independiente.
 
 | Suite | Superadas | Qué comprueba |
 | --- | ---: | --- |
@@ -165,7 +184,7 @@ Un mensaje sin ruta tampoco debe bloquear otras reservas. El publicador [aplaza 
 | [Integración](tests/Bookings.Api.IntegrationTests/) | 16 | HTTP, concurrencia, publicación y SignalR |
 | [Angular](web/src/app/) | 18 | Formularios, tabla, navegación y recuperación |
 | [Playwright](web/e2e/) | 4 | Flujos de reserva y dos vistas en vivo |
-| **Total** | **60** | **60 de 60 superadas** |
+| **Total** | **60/60** | **38 .NET · 18 Angular · 4 E2E** |
 
 Para repetirlas, añade **SDK .NET 8** y **Chrome** a los requisitos de arranque. Desde la raíz, con Docker activo y `.env` inicializado:
 
@@ -181,7 +200,7 @@ cd ..
 node scripts/e2e.mjs
 ```
 
-El ensayo adicional `node scripts/verify-messaging.mjs` detiene y recupera RabbitMQ y PostgreSQL **solo en su entorno aislado**. Comprueba reentrega, deduplicación y DLQ. No forma parte de las 60 pruebas. [Entornos y limpieza sin perder datos](docs/architecture/README.md#entornos-de-prueba).
+**Ensayo adicional de resiliencia.** `node scripts/verify-messaging.mjs` interrumpe RabbitMQ y PostgreSQL en un [entorno aislado](docs/architecture/README.md#entornos-de-prueba). En la primera ejecución de CI, Compose rechazó `start --wait` al recuperar el broker. El [script corregido](scripts/verify-messaging.mjs) espera hasta 150 s por servicio y pasó localmente las comprobaciones de recuperación, duplicados y DLQ. [Estado de CI · main](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/workflows/ci.yml).
 
 ## Bonus
 
@@ -191,7 +210,7 @@ El ensayo adicional `node scripts/verify-messaging.mjs` detiene y recupera Rabbi
 | NetArchTest | [Reglas de dependencia](tests/Bookings.Architecture.Tests/HexagonalDependenciesTests.cs) sobre tipos, ensamblados y referencias declaradas. |
 | OpenTelemetry y Jaeger | [Verificación de trazas](scripts/e2e.mjs) desde el POST hasta el consumidor, incluido el parentesco entre spans. |
 | Concurrencia | [Barrera de prueba](tests/Bookings.Api.IntegrationTests/Persistence/ConfirmationGate.cs) para que ambas solicitudes superen la consulta previa antes de escribir. |
-| GitHub Actions y Playwright | [Workflow de CI](.github/workflows/ci.yml) con compilación, pruebas y navegador. **Validación local; sin ejecución alojada en GitHub.** |
+| GitHub Actions y Playwright | [Workflow](.github/workflows/ci.yml) de compilación y pruebas. Los [cuatro E2E](web/e2e/) usan la API real y el script comprueba la traza en Jaeger. |
 
 ## Decisiones
 
@@ -243,7 +262,7 @@ El ensayo adicional `node scripts/verify-messaging.mjs` detiene y recupera Rabbi
 ## Documentación
 
 - [Contrato HTTP y eventos V1](docs/contract.md): peticiones, respuestas, errores y fechas.
-- [Guía de arquitectura](docs/architecture/README.md): dependencias, CQRS, estados, RabbitMQ y diagnóstico con Jaeger.
+- [Guía de arquitectura](docs/architecture/README.md): dependencias, CQRS, estados, topología y diagnóstico con Jaeger. [Diseños de Archify](docs/architecture/README.md#diagramas-editables).
 - [Matriz de cumplimiento CA1–CA12](docs/cumplimiento.md): escenarios, resultados, límites de la verificación y enlaces a las pruebas.
 
 ## Qué haría con más tiempo

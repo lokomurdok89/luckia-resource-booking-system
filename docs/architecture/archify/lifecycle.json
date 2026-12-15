@@ -1,0 +1,125 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Ciclo de vida de una reserva",
+    "output": "lifecycle.html",
+    "locale": "es",
+    "feedback_links": false,
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
+      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+    }
+  },
+  "mainPath": [
+    "pendiente",
+    "confirmada"
+  ],
+  "states": [
+    {
+      "id": "pendiente",
+      "type": "start",
+      "label": "Pendiente",
+      "sublabel": "Al crear",
+      "sources": [
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 24,
+          "end_line": 41,
+          "label": "Creación en Pending"
+        },
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 44,
+          "end_line": 59,
+          "label": "Confirmación y solape"
+        },
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 62,
+          "end_line": 71,
+          "label": "Cancelación permitida"
+        }
+      ]
+    },
+    {
+      "id": "confirmada",
+      "type": "success",
+      "label": "Confirmada",
+      "sublabel": "Ocupa el intervalo",
+      "sources": [
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 50,
+          "end_line": 59,
+          "label": "Paso a Confirmed"
+        },
+        {
+          "path": "src/Bookings.Domain/Specifications/ConfirmedOverlappingBookingSpec.cs",
+          "line": 7,
+          "end_line": 18,
+          "label": "Solape solo con confirmadas"
+        },
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 62,
+          "end_line": 71,
+          "label": "Cancelación permitida"
+        }
+      ]
+    },
+    {
+      "id": "cancelada",
+      "type": "neutral",
+      "label": "Cancelada",
+      "sublabel": "Estado terminal",
+      "sources": [
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 44,
+          "end_line": 59,
+          "label": "No puede confirmar"
+        },
+        {
+          "path": "src/Bookings.Domain/Entities/Booking.cs",
+          "line": 62,
+          "end_line": 71,
+          "label": "Paso a Cancelled sin retorno"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "confirmar",
+      "from": "pendiente",
+      "to": "confirmada",
+      "label": "Confirmar sin solape",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cancelar-pendiente",
+      "from": "pendiente",
+      "to": "cancelada",
+      "label": "Cancelar"
+    },
+    {
+      "id": "cancelar-confirmada",
+      "from": "confirmada",
+      "to": "cancelada",
+      "label": "Cancelar"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Sin cambiar de estado",
+      "items": [
+        "Si hay solape, la solicitud sigue pendiente.",
+        "La fecha de comienzo debe ser futura al crear.",
+        "Una reserva cancelada no se reabre."
+      ]
+    }
+  ]
+}

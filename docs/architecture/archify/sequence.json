@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Confirmar una reserva",
+    "output": "sequence.html",
+    "locale": "es",
+    "feedback_links": false,
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
+      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+    }
+  },
+  "participants": [
+    {
+      "id": "angular",
+      "type": "frontend",
+      "label": "Angular",
+      "sources": [
+        {
+          "path": "web/src/app/features/bookings/bookings-api.ts",
+          "line": 34,
+          "end_line": 44,
+          "label": "Petición de confirmación"
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API",
+      "sources": [
+        {
+          "path": "src/Bookings.Api/Controllers/BookingsController.cs",
+          "line": 40,
+          "end_line": 49,
+          "label": "POST, aviso y respuesta"
+        },
+        {
+          "path": "src/Bookings.Application/Features/Bookings/ConfirmBooking/ConfirmBookingHandler.cs",
+          "line": 13,
+          "end_line": 23,
+          "label": "Estado y consulta de solape"
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs",
+          "line": 15,
+          "end_line": 40,
+          "label": "Despacho y transacción"
+        }
+      ]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Repositories/BookingRepository.cs",
+          "line": 11,
+          "end_line": 22,
+          "label": "Bloqueo de fila y consulta"
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs",
+          "line": 19,
+          "end_line": 40,
+          "label": "Persistencia en una transacción"
+        },
+        {
+          "path": "src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs",
+          "line": 24,
+          "end_line": 42,
+          "label": "Inserción idempotente"
+        }
+      ]
+    },
+    {
+      "id": "publisher",
+      "type": "backend",
+      "label": "Publicador",
+      "sublabel": "en la API",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 19,
+          "end_line": 34,
+          "label": "Ejecución en segundo plano"
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 36,
+          "end_line": 86,
+          "label": "Consulta, confirmación y marca"
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 95,
+          "end_line": 109,
+          "label": "Publicación obligatoria"
+        }
+      ]
+    },
+    {
+      "id": "rabbit",
+      "type": "messagebus",
+      "label": "RabbitMQ",
+      "sources": [
+        {
+          "path": "src/Bookings.Messaging/BookingTopology.cs",
+          "line": 8,
+          "end_line": 22,
+          "label": "Topología durable"
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 55,
+          "end_line": 61,
+          "label": "Confirmación del publicador"
+        },
+        {
+          "path": "src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs",
+          "line": 45,
+          "end_line": 64,
+          "label": "Suscripción sin ACK automático"
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sources": [
+        {
+          "path": "src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs",
+          "line": 67,
+          "end_line": 77,
+          "label": "Lectura del evento"
+        },
+        {
+          "path": "src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs",
+          "line": 78,
+          "end_line": 106,
+          "label": "Inserción y ACK de consumo"
+        },
+        {
+          "path": "src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs",
+          "line": 24,
+          "end_line": 42,
+          "label": "EventId único"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 359,
+      "label": "Petición HTTP"
+    },
+    {
+      "from": 365,
+      "to": 637,
+      "label": "Outbox en segundo plano"
+    }
+  ],
+  "messages": [
+    {
+      "id": "confirmar",
+      "from": "angular",
+      "to": "api",
+      "y": 160,
+      "label": "POST …/confirm",
+      "variant": "emphasis"
+    },
+    {
+      "id": "consultar",
+      "from": "api",
+      "to": "pg",
+      "y": 190,
+      "label": "Bloquear y consultar"
+    },
+    {
+      "id": "guardar",
+      "from": "api",
+      "to": "pg",
+      "y": 220,
+      "label": "Reserva + Outbox",
+      "variant": "emphasis"
+    },
+    {
+      "id": "commit",
+      "from": "pg",
+      "to": "api",
+      "y": 250,
+      "label": "Commit",
+      "variant": "return"
+    },
+    {
+      "id": "avisar",
+      "from": "api",
+      "to": "angular",
+      "y": 282,
+      "label": "SignalR: ID",
+      "variant": "dashed"
+    },
+    {
+      "id": "responder",
+      "from": "api",
+      "to": "angular",
+      "y": 312,
+      "label": "200 Confirmed",
+      "variant": "return",
+      "note": "No espera al publicador."
+    },
+    {
+      "id": "leer",
+      "from": "publisher",
+      "to": "pg",
+      "y": 374,
+      "label": "Leer pendientes"
+    },
+    {
+      "id": "publicar",
+      "from": "publisher",
+      "to": "rabbit",
+      "y": 410,
+      "label": "BookingConfirmedV1",
+      "variant": "emphasis",
+      "note": "Entrega y confirmación de envío sin orden fijo."
+    },
+    {
+      "id": "aceptar",
+      "from": "rabbit",
+      "to": "publisher",
+      "y": 481,
+      "label": "Confirma el envío",
+      "variant": "return"
+    },
+    {
+      "id": "procesar",
+      "from": "publisher",
+      "to": "pg",
+      "y": 515,
+      "label": "Marcar enviado"
+    },
+    {
+      "id": "entregar",
+      "from": "rabbit",
+      "to": "worker",
+      "y": 550,
+      "label": "Entregar evento",
+      "variant": "dashed"
+    },
+    {
+      "id": "insertar",
+      "from": "worker",
+      "to": "pg",
+      "y": 585,
+      "label": "Insertar por EventId"
+    },
+    {
+      "id": "ack",
+      "from": "worker",
+      "to": "rabbit",
+      "y": 620,
+      "label": "ACK de consumo",
+      "variant": "return"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Confirmación y entrega",
+      "items": [
+        "El 200 acredita el commit, no la entrega del evento.",
+        "El broker puede entregar antes o después de confirmar la publicación.",
+        "El Worker hace ACK tras insertar o reconocer un EventId existente."
+      ]
+    }
+  ]
+}

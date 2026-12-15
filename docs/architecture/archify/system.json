@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Reservas y notificaciones",
+    "output": "system.html",
+    "locale": "es",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
+      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+    },
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "web",
+      "label": "Angular",
+      "sublabel": "Navegador · nginx",
+      "type": "frontend",
+      "brand": "angular",
+      "sources": [
+        {
+          "path": "web/src/app/features/bookings/bookings-api.ts",
+          "line": 16,
+          "end_line": 39
+        },
+        {
+          "path": "web/src/app/features/bookings/booking-updates.ts",
+          "line": 15,
+          "end_line": 24
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 75,
+          "end_line": 80
+        }
+      ],
+      "pos": [
+        40,
+        88
+      ],
+      "size": [
+        120,
+        64
+      ]
+    },
+    {
+      "id": "api",
+      "label": "API REST",
+      "sublabel": "Casos de uso",
+      "type": "backend",
+      "brand": "dotnet",
+      "sources": [
+        {
+          "path": "src/Bookings.Api/Controllers/BookingsController.cs",
+          "line": 23,
+          "end_line": 60
+        },
+        {
+          "path": "src/Bookings.Api/Realtime/BookingChanges.cs",
+          "line": 9,
+          "end_line": 14
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs",
+          "line": 15,
+          "end_line": 35
+        }
+      ],
+      "pos": [
+        250,
+        88
+      ],
+      "size": [
+        122,
+        64
+      ]
+    },
+    {
+      "id": "db",
+      "label": "Reservas",
+      "sublabel": "PostgreSQL · Outbox",
+      "type": "database",
+      "brand": "postgresql",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs",
+          "line": 15,
+          "end_line": 35
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 12,
+          "end_line": 18
+        }
+      ],
+      "pos": [
+        243,
+        243
+      ],
+      "size": [
+        136,
+        64
+      ]
+    },
+    {
+      "id": "pub",
+      "label": "Publicador",
+      "sublabel": "Outbox Publisher",
+      "type": "backend",
+      "sources": [
+        {
+          "path": "src/Bookings.Infrastructure/DependencyInjection.cs",
+          "line": 27,
+          "end_line": 27
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 47,
+          "end_line": 85
+        },
+        {
+          "path": "src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs",
+          "line": 104,
+          "end_line": 110
+        }
+      ],
+      "pos": [
+        445,
+        88
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "mq",
+      "label": "RabbitMQ",
+      "sublabel": "Eventos V1",
+      "type": "messagebus",
+      "brand": "rabbitmq",
+      "sources": [
+        {
+          "path": "src/Bookings.Contracts/BookingRoutes.cs",
+          "line": 5,
+          "end_line": 11
+        },
+        {
+          "path": "src/Bookings.Messaging/BookingTopology.cs",
+          "line": 10,
+          "end_line": 22
+        }
+      ],
+      "pos": [
+        450,
+        243
+      ],
+      "size": [
+        120,
+        64
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "Worker",
+      "sublabel": "Proceso independiente",
+      "type": "backend",
+      "brand": "dotnet",
+      "sources": [
+        {
+          "path": "src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs",
+          "line": 63,
+          "end_line": 106
+        },
+        {
+          "path": "src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs",
+          "line": 25,
+          "end_line": 30
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 63,
+          "end_line": 68
+        }
+      ],
+      "pos": [
+        670,
+        243
+      ],
+      "size": [
+        146,
+        64
+      ]
+    },
+    {
+      "id": "notes",
+      "label": "Notificaciones",
+      "sublabel": "PostgreSQL · messages",
+      "type": "database",
+      "brand": "postgresql",
+      "sources": [
+        {
+          "path": "src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs",
+          "line": 25,
+          "end_line": 30
+        }
+      ],
+      "pos": [
+        663,
+        88
+      ],
+      "size": [
+        160,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "web-api",
+      "from": "web",
+      "to": "api",
+      "label": "HTTP"
+    },
+    {
+      "id": "api-web",
+      "from": "api",
+      "to": "web",
+      "label": "SignalR",
+      "variant": "dashed"
+    },
+    {
+      "id": "api-db",
+      "from": "api",
+      "to": "db",
+      "label": "Lee y guarda"
+    },
+    {
+      "id": "pub-db",
+      "from": "pub",
+      "to": "db",
+      "label": "Lee y marca"
+    },
+    {
+      "id": "pub-mq",
+      "from": "pub",
+      "to": "mq",
+      "label": "Publica",
+      "variant": "dashed"
+    },
+    {
+      "id": "mq-worker",
+      "from": "mq",
+      "to": "worker",
+      "label": "Entrega",
+      "variant": "dashed"
+    },
+    {
+      "id": "worker-notes",
+      "from": "worker",
+      "to": "notes",
+      "label": "Inserta"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "API · .NET 8",
+      "wraps": [
+        "api",
+        "pub"
+      ]
+    }
+  ]
+}
