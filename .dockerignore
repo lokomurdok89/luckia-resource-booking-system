@@ -1,0 +1,15 @@
+**
+!src/
+!src/**
+!web/
+!web/**
+!deploy/
+!deploy/**
+**/node_modules
+**/.angular
+**/dist
+**/coverage
+**/obj
+**/bin
+**/*.user
+**/.env*

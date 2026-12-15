@@ -1,0 +1,74 @@
+name: luckia
+x-connections: &connections
+  ConnectionStrings__Bookings: "Host=postgres;Database=bookings;Username=bookings;Password=${POSTGRES_PASSWORD:?Run node scripts/init.mjs first}"
+  ConnectionStrings__RabbitMq: "amqp://bookings:${RABBITMQ_PASSWORD:?Run node scripts/init.mjs first}@rabbitmq:5672/"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bookings
+      POSTGRES_DB: bookings
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bookings", "-d", "bookings"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4.3.2-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: bookings
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - queue:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:${AMQP_PORT:-55672}:5672"
+      - "127.0.0.1:${MANAGEMENT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+
+  api:
+    build:
+      context: .
+      target: api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *connections
+      Cors__Origin: http://localhost:${WEB_PORT:-4200}
+      Seed__Enabled: "true"
+      ASPNETCORE_HTTP_PORTS: 8080
+    ports:
+      - "127.0.0.1:${API_PORT:-5080}:8080"
+
+  worker:
+    build:
+      context: .
+      target: worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: *connections
+
+  web:
+    build:
+      context: .
+      target: web
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:${WEB_PORT:-4200}:80"
+
+volumes:
+  db:
+  queue:
