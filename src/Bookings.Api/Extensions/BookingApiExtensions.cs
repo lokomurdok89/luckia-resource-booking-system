@@ -1,5 +1,6 @@
 using Bookings.Api.Correlation;
 using Bookings.Api.Errors;
+using Bookings.Api.Realtime;
 using Bookings.Api.Serialization;
 using Bookings.Application;
 using Bookings.Application.Abstractions.Correlation;
@@ -23,6 +24,8 @@ internal static class BookingApiExtensions
     internal static IServiceCollection AddBookingHttpApi(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpContextAccessor();
+        services.AddSignalR();
+        services.AddSingleton<BookingChanges>();
         services.AddScoped<ICorrelationContext, HttpCorrelationContext>();
         services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new OffsetDateJsonConverter()));
         services.Configure<ApiBehaviorOptions>(options => options.InvalidModelStateResponseFactory = ApiProblems.FromModelState);

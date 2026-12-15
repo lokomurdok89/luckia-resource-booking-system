@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using RabbitMQ.Client;
 
@@ -21,7 +22,9 @@ internal sealed class BrokerObserver(IConnection connection, IChannel channel, s
                     if (delivery.RoutingKey == routingKey && json.RootElement.GetProperty("bookingId").GetGuid() == bookingId)
                     {
                         var message = json.Deserialize<T>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
-                        return new Published<T>(message, delivery.BasicProperties.MessageId, delivery.BasicProperties.CorrelationId);
+                        var properties = delivery.BasicProperties;
+                        return new Published<T>(message, properties.MessageId, properties.CorrelationId,
+                            Header(properties.Headers, "traceparent"), Header(properties.Headers, "tracestate"));
                     }
                 }
                 else
@@ -35,6 +38,14 @@ internal sealed class BrokerObserver(IConnection connection, IChannel channel, s
             throw new TimeoutException($"No {routingKey} observed for {bookingId} within 20 seconds ({seen} deliveries observed).");
         }
     }
+
+    private static string? Header(IDictionary<string, object?>? headers, string key) =>
+        headers?.TryGetValue(key, out var value) is true ? value switch
+        {
+            byte[] bytes => Encoding.ASCII.GetString(bytes),
+            string text => text,
+            _ => null
+        } : null;
 
     public async ValueTask DisposeAsync()
     {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Bookings.Contracts;
 using Bookings.Messaging;
@@ -48,19 +49,33 @@ internal sealed class OutboxPublisher(IServiceScopeFactory scopes, ConnectionFac
 
         foreach (var message in pending)
         {
-            var properties = new BasicProperties
-            {
-                Persistent = true,
-                ContentType = "application/json",
-                MessageId = message.EventId.ToString(),
-                CorrelationId = message.CorrelationId
-            };
-            await channel.BasicPublishAsync(BookingRoutes.Exchange, message.RoutingKey, mandatory: true,
-                properties, Encoding.UTF8.GetBytes(message.Payload), ct);
-
+            await PublishAsync(channel, message, ct);
             message.MarkProcessed(clock.GetUtcNow());
             await db.SaveChangesAsync(ct);
             logger.LogInformation("Published {EventId} with correlation {CorrelationId}", message.EventId, message.CorrelationId);
+        }
+    }
+
+    private static async Task PublishAsync(IChannel channel, OutboxMessage message, CancellationToken ct)
+    {
+        using var span = BookingTracing.StartPublish(message.TraceParent, message.TraceState);
+        var properties = new BasicProperties
+        {
+            Persistent = true,
+            ContentType = "application/json",
+            MessageId = message.EventId.ToString(),
+            CorrelationId = message.CorrelationId,
+            Headers = BookingTracing.CreateHeaders(span?.Id ?? message.TraceParent, span?.TraceStateString ?? message.TraceState)
+        };
+        try
+        {
+            await channel.BasicPublishAsync(BookingRoutes.Exchange, message.RoutingKey, mandatory: true,
+                properties, Encoding.UTF8.GetBytes(message.Payload), ct);
+        }
+        catch (Exception error)
+        {
+            span?.SetStatus(ActivityStatusCode.Error, error.GetType().Name);
+            throw;
         }
     }
 }

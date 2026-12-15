@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Sockets;
 using Bookings.Contracts;
 using Bookings.Messaging;
@@ -46,12 +47,14 @@ internal sealed class NotificationsConsumer(ConnectionFactory rabbit, Notificati
         var receiver = new AsyncEventingBasicConsumer(channel);
         receiver.ReceivedAsync += async (_, delivery) =>
         {
+            using var span = BookingTracing.StartProcess(delivery.BasicProperties.Headers);
             try
             {
-                await ProcessAsync(channel, delivery, ct);
+                await ProcessAsync(channel, delivery, span, ct);
             }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
+                span?.SetStatus(ActivityStatusCode.Error, e.GetType().Name);
                 // Disposing the channel returns any message whose acknowledgement did not reach the broker.
                 logger.LogWarning("Delivery interrupted ({ErrorType}); recycling the channel.", e.GetType().Name);
                 closed.TrySetResult();
@@ -61,11 +64,12 @@ internal sealed class NotificationsConsumer(ConnectionFactory rabbit, Notificati
         await closed.Task.WaitAsync(ct);
     }
 
-    private async Task ProcessAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken ct)
+    private async Task ProcessAsync(IChannel channel, BasicDeliverEventArgs delivery, Activity? span, CancellationToken ct)
     {
         var notification = BookingEventParser.Parse(delivery.RoutingKey, delivery.Body);
         if (notification is null)
         {
+            span?.SetStatus(ActivityStatusCode.Error, "invalid_event");
             logger.LogWarning("Rejected malformed booking event");
             await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, ct);
             return;
@@ -98,6 +102,7 @@ internal sealed class NotificationsConsumer(ConnectionFactory rabbit, Notificati
             return;
         }
 
+        span?.SetStatus(ActivityStatusCode.Error, "notification_retry_exhausted");
         await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, ct);
     }
 }

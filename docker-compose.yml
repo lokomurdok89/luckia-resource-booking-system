@@ -4,6 +4,11 @@ x-connections: &connections
   ConnectionStrings__RabbitMq: "amqp://bookings:${RABBITMQ_PASSWORD:?Run node scripts/init.mjs first}@rabbitmq:5672/"
 
 services:
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+
   postgres:
     image: postgres:17-alpine
     environment:
@@ -47,6 +52,8 @@ services:
         condition: service_healthy
     environment:
       <<: *connections
+      OTEL_SERVICE_NAME: bookings-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT-http://jaeger:4317}"
       Cors__Origin: http://localhost:${WEB_PORT:-4200}
       Seed__Enabled: "true"
       ASPNETCORE_HTTP_PORTS: 8080
@@ -60,7 +67,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    environment: *connections
+    environment:
+      <<: *connections
+      OTEL_SERVICE_NAME: bookings-worker
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT-http://jaeger:4317}"
 
   web:
     build:

@@ -120,6 +120,14 @@ namespace Bookings.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("routing_key");
 
+                    b.Property<string>("TraceParent")
+                        .HasColumnType("text")
+                        .HasColumnName("trace_parent");
+
+                    b.Property<string>("TraceState")
+                        .HasColumnType("text")
+                        .HasColumnName("trace_state");
+
                     b.HasKey("EventId");
 
                     b.HasIndex("OccurredAtUtc", "EventId")
