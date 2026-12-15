@@ -1,4 +1,8 @@
-using Bookings.Application;
+using Bookings.Application.Abstractions.Messaging;
+using Bookings.Application.Abstractions.Persistence;
+using Bookings.Infrastructure.Messaging;
+using Bookings.Infrastructure.Persistence.Repositories;
+using Bookings.Infrastructure.Persistence.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RabbitMQ.Client;

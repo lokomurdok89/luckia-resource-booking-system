@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Bookings.Messaging/BookingTopology.cs" Link="Messaging/BookingTopology.cs" />
     <ProjectReference Include="../Bookings.Application/Bookings.Application.csproj" />
     <ProjectReference Include="../Bookings.Contracts/Bookings.Contracts.csproj" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />

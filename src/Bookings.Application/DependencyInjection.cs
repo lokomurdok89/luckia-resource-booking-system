@@ -1,3 +1,6 @@
+using Bookings.Application.Behaviors;
+using Bookings.Application.Features.Bookings.CreateBooking;
+using Bookings.Application.Features.Bookings.Events;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;

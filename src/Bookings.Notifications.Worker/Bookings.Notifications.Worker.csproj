@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Bookings.Messaging/BookingTopology.cs" Link="Messaging/BookingTopology.cs" />
     <ProjectReference Include="../Bookings.Contracts/Bookings.Contracts.csproj" />
     <PackageReference Include="Npgsql" Version="8.0.9" />
     <PackageReference Include="RabbitMQ.Client" Version="7.2.1" />
