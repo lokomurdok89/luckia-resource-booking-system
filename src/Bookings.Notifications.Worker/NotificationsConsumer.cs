@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Text.Json;
 using Bookings.Contracts;
 using Npgsql;
@@ -72,26 +73,29 @@ internal sealed class NotificationsConsumer(ConnectionFactory rabbit, Notificati
 
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
+            bool inserted;
             try
             {
-                var inserted = await store.InsertAsync(notification, ct);
-                if (inserted)
-                    logger.LogInformation("Notification recorded for {EventId}, booking {BookingId}, kind {Kind}, correlation {CorrelationId}",
-                        notification.EventId, notification.BookingId, notification.Kind, notification.CorrelationId);
-                else
-                    logger.LogInformation("Duplicate {EventId} ignored, correlation {CorrelationId}",
-                        notification.EventId, notification.CorrelationId);
-
-                await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, ct);
-                return;
+                inserted = await store.InsertAsync(notification, ct);
             }
-            catch (Exception e) when (e is NpgsqlException or TimeoutException && !ct.IsCancellationRequested)
+            catch (Exception e) when (e is (NpgsqlException or SocketException or TimeoutException) && !ct.IsCancellationRequested)
             {
                 logger.LogWarning("Notification {EventId} attempt {Attempt}/{MaxAttempts} failed ({ErrorType})",
                     notification.EventId, attempt, maxAttempts, e.GetType().Name);
                 if (attempt < maxAttempts)
                     await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), ct);
+                continue;
             }
+
+            if (inserted)
+                logger.LogInformation("Notification recorded for {EventId}, booking {BookingId}, kind {Kind}, correlation {CorrelationId}",
+                    notification.EventId, notification.BookingId, notification.Kind, notification.CorrelationId);
+            else
+                logger.LogInformation("Duplicate {EventId} ignored, correlation {CorrelationId}",
+                    notification.EventId, notification.CorrelationId);
+
+            await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, ct);
+            return;
         }
 
         await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, ct);
