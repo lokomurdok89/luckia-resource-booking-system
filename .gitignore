@@ -1,0 +1,15 @@
+/LUCKIA_LOOP.md
+/*.pdf
+**/bin/
+**/obj/
+**/TestResults/
+node_modules/
+.angular/
+dist/
+coverage/
+.env
+.vs/
+.idea/
+*.user
+*.log
+/.local/
