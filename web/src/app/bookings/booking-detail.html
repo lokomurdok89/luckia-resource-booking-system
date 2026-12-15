@@ -1,0 +1,61 @@
+<div class="page-heading">
+  <div>
+    <a routerLink="/bookings">Volver a reservas</a>
+    <h1>Detalle de reserva</h1>
+  </div>
+</div>
+
+@let result = state();
+@if (result.kind === 'loading') {
+  <p class="panel" role="status">Cargando reserva…</p>
+} @else if (result.kind === 'error') {
+  <div class="panel">
+    <p class="problem" role="alert">{{ result.problem.message }}</p>
+    <button type="button" (click)="retry()">Reintentar</button>
+  </div>
+} @else {
+  @let booking = result.booking;
+  <section class="panel" aria-labelledby="booking-title">
+    <div class="page-heading">
+      <h2 id="booking-title">{{ booking.resourceId }}</h2>
+      <span class="status" [attr.data-status]="booking.status">{{ labels[booking.status] }}</span>
+    </div>
+    <dl class="fields details">
+      <div><dt>Cliente</dt><dd>{{ booking.customer.name }}</dd></div>
+      <div><dt>Correo electrónico</dt><dd>{{ booking.customer.email }}</dd></div>
+      <div><dt>Inicio (hora local)</dt><dd>{{ booking.start | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+      <div><dt>Fin (hora local)</dt><dd>{{ booking.end | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+      <div><dt>Creada</dt><dd>{{ booking.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+      <div><dt>Confirmada</dt><dd>{{ booking.confirmedAt ? (booking.confirmedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd></div>
+      <div><dt>Cancelada</dt><dd>{{ booking.cancelledAt ? (booking.cancelledAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd></div>
+    </dl>
+  </section>
+
+  @if (booking.status !== 'Cancelled' || statusMessage() || actionError()) {
+    <section class="panel" aria-labelledby="actions-title">
+      <h2 id="actions-title">Acciones</h2>
+      @if (booking.status !== 'Cancelled') {
+        <div class="field">
+          <label for="cancellation-reason">Motivo de cancelación (opcional)</label>
+          <input id="cancellation-reason" [formControl]="reason" [attr.readonly]="sending() ? '' : null">
+        </div>
+        <div class="actions">
+          @if (booking.status === 'Pending') {
+            <button type="button" class="primary" (click)="update('confirm')" [disabled]="sending()">Confirmar reserva</button>
+          }
+          <button type="button" class="danger" (click)="update('cancel')" [disabled]="sending()">Cancelar reserva</button>
+        </div>
+      }
+      @if (sending()) {
+        <p role="status">Actualizando reserva…</p>
+      }
+      @if (statusMessage(); as message) {
+        <p role="status">{{ message }}</p>
+      }
+      @if (actionError(); as problem) {
+        <p class="problem" role="alert">{{ problem.message }}</p>
+        <button type="button" (click)="retry()">Recargar detalle</button>
+      }
+    </section>
+  }
+}

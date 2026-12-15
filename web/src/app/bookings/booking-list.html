@@ -1,0 +1,106 @@
+<div class="page-heading">
+  <div>
+    <h1>Reservas</h1>
+    <p>Consulta y gestiona las reservas de recursos.</p>
+  </div>
+  <a class="button primary" routerLink="/bookings/new">Nueva reserva</a>
+</div>
+
+<section class="panel" aria-labelledby="filter-title">
+  <h2 id="filter-title">Filtros</h2>
+  <form [formGroup]="form" (ngSubmit)="apply()">
+    <p id="filter-help">Introduce las fechas y horas en tu horario local.</p>
+    <div class="fields filters">
+      <div class="field">
+        <label for="filter-resource">Recurso</label>
+        <input id="filter-resource" type="text" formControlName="resourceId" placeholder="Room-A">
+      </div>
+      <div class="field">
+        <label for="filter-from">Desde</label>
+        <input id="filter-from" type="datetime-local" formControlName="from" aria-describedby="filter-help">
+      </div>
+      <div class="field">
+        <label for="filter-to">Hasta</label>
+        <input id="filter-to" type="datetime-local" formControlName="to" aria-describedby="filter-help">
+      </div>
+      <div class="field">
+        <label for="filter-sort">Orden</label>
+        <select id="filter-sort" formControlName="sort">
+          <option value="start">Inicio más temprano</option>
+          <option value="-start">Inicio más tarde</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-size">Por página</label>
+        <select id="filter-size" formControlName="pageSize">
+          @for (size of pageSizes; track size) {
+            <option [ngValue]="size">{{ size }}</option>
+          }
+          @let currentSize = form.controls.pageSize.value;
+          @if (!pageSizes.includes(currentSize)) {
+            <option [ngValue]="currentSize">{{ currentSize }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    @if (filterProblem(); as message) {
+      <p class="problem" role="alert">{{ message }}</p>
+    }
+    <div class="actions">
+      <button type="submit">Aplicar filtros</button>
+      <button type="button" (click)="reset()">Limpiar filtros</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel" aria-labelledby="results-title">
+  <h2 id="results-title">Resultados</h2>
+  @let result = state();
+  @if (result.kind === 'error') {
+    <p class="problem" role="alert">{{ result.problem.message }}</p>
+    @for (field of ['resourceId', 'from', 'to', 'page', 'pageSize', 'sort']; track field) {
+      @for (message of result.problem.fields[field] ?? []; track $index) {
+        <p class="field-error">{{ message }}</p>
+      }
+    }
+    <button type="button" (click)="retry()">Reintentar</button>
+  } @else {
+    @let page = result.kind === 'loaded' ? result.page : null;
+    @let rows = page?.items ?? [];
+    <app-generic-table
+      [items]="rows"
+      [rowKey]="bookingKey"
+      [columnCount]="5"
+      caption="Reservas de recursos"
+      [loading]="result.kind === 'loading'"
+      emptyText="No hay reservas para estos filtros."
+      (rowClick)="open($event)"
+    >
+      <ng-template #header>
+        <th scope="col">Recurso</th>
+        <th scope="col">Cliente</th>
+        <th scope="col">Inicio</th>
+        <th scope="col">Fin</th>
+        <th scope="col">Estado</th>
+      </ng-template>
+      <ng-template [appTableRow]="rows" let-booking>
+        <td>{{ booking.resourceId }}</td>
+        <td>{{ booking.customer.name }}</td>
+        <td>{{ booking.start | date:'dd/MM/yyyy HH:mm' }}</td>
+        <td>{{ booking.end | date:'dd/MM/yyyy HH:mm' }}</td>
+        <td><span class="status" [attr.data-status]="booking.status">{{ labels[booking.status] }}</span></td>
+      </ng-template>
+    </app-generic-table>
+    @if (page) {
+      <nav class="pagination" aria-label="Paginación de reservas">
+        <button type="button" [disabled]="page.page <= 1" (click)="changePage(page.page - 1)">Anterior</button>
+        <span role="status">Página {{ page.page }} · {{ page.totalCount }} reservas</span>
+        <button
+          type="button"
+          [disabled]="page.page * page.pageSize >= page.totalCount"
+          (click)="changePage(page.page + 1)"
+        >Siguiente</button>
+      </nav>
+    }
+  }
+</section>

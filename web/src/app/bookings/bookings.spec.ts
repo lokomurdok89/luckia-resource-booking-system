@@ -1,0 +1,136 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Booking } from '../data/bookings';
+import { API_BASE } from '../data/bookings-api';
+import { problemInterceptor } from '../data/problem';
+import { BookingDetail } from './booking-detail';
+import { BookingForm } from './booking-form';
+import { BookingList } from './booking-list';
+import { localDateInput } from './local-date';
+
+const api = '/test-api/bookings';
+const sample: Booking = {
+  id: '275fa438-8eeb-4233-b91c-845d630059dc',
+  resourceId: 'Room-A',
+  customer: { name: 'Ejemplo', email: 'demo@example.org' },
+  start: '2035-01-02T10:00:00Z',
+  end: '2035-01-02T11:00:00Z',
+  status: 'Pending',
+  createdAt: '2035-01-01T08:00:00Z',
+  confirmedAt: null,
+  cancelledAt: null
+};
+
+describe('Angular bookings routes and HTTP', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'bookings', component: BookingList },
+          { path: 'bookings/new', component: BookingForm },
+          { path: 'bookings/:id', component: BookingDetail }
+        ]),
+        provideHttpClient(withInterceptors([problemInterceptor])),
+        provideHttpClientTesting(),
+        { provide: API_BASE, useValue: '/test-api' }
+      ]
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('uses URL filters and pagination on initial load, and opens a row by Enter', async () => {
+    const harness = await RouterTestingHarness.create(
+      '/bookings?resourceId=Room-A&from=2035-01-02T09%3A00%3A00Z&page=2&sort=-start'
+    );
+    const request = http.expectOne(req => req.method === 'GET' && req.url === api);
+    expect(request.request.params.get('resourceId')).toBe('Room-A');
+    expect(request.request.params.get('from')).toBe('2035-01-02T09:00:00Z');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('sort')).toBe('-start');
+    request.flush({ items: [sample], page: 2, pageSize: 10, totalCount: 11 });
+    harness.detectChanges();
+
+    const list = harness.routeNativeElement!;
+    expect(list.querySelector<HTMLInputElement>('#filter-resource')?.value).toBe('Room-A');
+    expect(list.querySelector<HTMLInputElement>('#filter-from')?.value).toBe(localDateInput('2035-01-02T09:00:00Z'));
+    list.querySelector('tbody tr')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await harness.fixture.whenStable();
+    http.expectOne(api + '/' + sample.id).flush(sample);
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('h1')?.textContent).toContain('Detalle de reserva');
+  });
+
+  it('preserves the Pending booking after the confirm request returns an overlap', async () => {
+    const harness = await RouterTestingHarness.create('/bookings/' + sample.id);
+    http.expectOne(api + '/' + sample.id).flush(sample);
+    harness.detectChanges();
+
+    const view = harness.routeNativeElement!;
+    expect(view.querySelector('[data-status]')?.textContent).toContain('Pendiente');
+    view.querySelector<HTMLButtonElement>('button.primary')!.click();
+    const request = http.expectOne({ url: api + '/' + sample.id + '/confirm', method: 'POST' });
+    expect(request.request.body).toBeNull();
+    request.flush({ code: 'booking.overlap', status: 409 }, { status: 409, statusText: 'Conflict' });
+    harness.detectChanges();
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('coincide con este horario');
+    expect(view.querySelector('[data-status]')?.textContent).toContain('Pendiente');
+  });
+
+  it('validates a past start and a reversed range locally before calling the API', async () => {
+    const harness = await RouterTestingHarness.create('/bookings/new');
+    const view = harness.routeNativeElement!;
+    writeInput(view, '#resource', 'Room-A');
+    writeInput(view, '#customer-name', 'Ejemplo');
+    writeInput(view, '#customer-email', 'demo@example.org');
+    writeInput(view, '#start', localDateInput(new Date(Date.now() - 86400000).toISOString()));
+    writeInput(view, '#end', localDateInput(new Date(Date.now() - 172800000).toISOString()));
+    view.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    harness.detectChanges();
+
+    http.expectNone(api);
+    expect(view.querySelector('#start-error')?.textContent).toContain('en el futuro');
+    expect(view.querySelector('#end-error')?.textContent).toContain('posterior al inicio');
+  });
+
+  it('posts local wall times as UTC ISO and associates server validation with each field', async () => {
+    const harness = await RouterTestingHarness.create('/bookings/new');
+    const view = harness.routeNativeElement!;
+    const start = localDateInput(new Date(Date.now() + 86400000 * 7).toISOString());
+    const end = localDateInput(new Date(Date.now() + 86400000 * 8).toISOString());
+    writeInput(view, '#resource', sample.resourceId);
+    writeInput(view, '#customer-name', sample.customer.name);
+    writeInput(view, '#customer-email', sample.customer.email);
+    writeInput(view, '#start', start);
+    writeInput(view, '#end', end);
+    view.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+
+    const request = http.expectOne({ url: api, method: 'POST' });
+    expect(request.request.body).toEqual({
+      resourceId: sample.resourceId,
+      customer: sample.customer,
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString()
+    });
+    request.flush({
+      code: 'validation.failed',
+      errors: { start: ['Debe ser futura.'], 'customer.email': ['Email no válido.'] }
+    }, { status: 400, statusText: 'Bad Request' });
+    harness.detectChanges();
+    expect(view.querySelector('#start')?.getAttribute('aria-describedby')).toContain('start-error');
+    expect(view.querySelector('#start-error')?.textContent).toContain('Debe ser futura.');
+    expect(view.querySelector('#customer-email-error')?.textContent).toContain('Email no válido.');
+  });
+});
+
+function writeInput(root: HTMLElement, selector: string, value: string): void {
+  const input = root.querySelector<HTMLInputElement>(selector)!;
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}

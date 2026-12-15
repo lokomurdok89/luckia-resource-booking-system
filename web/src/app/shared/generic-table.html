@@ -1,0 +1,21 @@
+<div class="table-scroll">
+  <table [attr.aria-busy]="loading()">
+    <caption>{{ caption() }}</caption>
+    <thead>
+      <tr><ng-container [ngTemplateOutlet]="header()" /></tr>
+    </thead>
+    <tbody>
+      @if (loading()) {
+        <tr><td [attr.colspan]="columnCount()"><span role="status">Cargando…</span></td></tr>
+      } @else {
+        @for (item of items(); track rowKey()(item)) {
+          <tr tabindex="0" (click)="rowClick.emit(item)" (keydown.enter)="rowClick.emit(item)">
+            <ng-container [ngTemplateOutlet]="row()" [ngTemplateOutletContext]="{ $implicit: item }" />
+          </tr>
+        } @empty {
+          <tr><td [attr.colspan]="columnCount()">{{ emptyText() }}</td></tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>

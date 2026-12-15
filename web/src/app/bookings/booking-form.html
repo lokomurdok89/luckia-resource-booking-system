@@ -1,0 +1,85 @@
+<div class="page-heading">
+  <div>
+    <a routerLink="/bookings">Volver a reservas</a>
+    <h1>Nueva reserva</h1>
+    <p>Indica el recurso, el horario y los datos de la persona solicitante.</p>
+  </div>
+</div>
+
+<form class="panel booking-form" [formGroup]="form" (ngSubmit)="submit()">
+  <fieldset [disabled]="saving()">
+    <legend>Recurso y horario</legend>
+    <p id="local-time">Introduce las fechas y horas en tu horario local.</p>
+    <div class="field">
+      <label for="resource">Recurso</label>
+      @let resourceErrors = errors('resourceId');
+      <input id="resource" formControlName="resourceId" required placeholder="Room-A"
+        [attr.aria-invalid]="resourceErrors.length > 0"
+        [attr.aria-describedby]="resourceErrors.length ? 'resource-error' : null"
+        (input)="clearField('resourceId')">
+      @if (resourceErrors.length) {
+        <p class="field-error" id="resource-error">{{ resourceErrors.join(' ') }}</p>
+      }
+    </div>
+    <div class="fields">
+      <div class="field">
+        <label for="start">Inicio</label>
+        @let startErrors = errors('start');
+        <input id="start" type="datetime-local" formControlName="start" required
+          [attr.aria-invalid]="startErrors.length > 0"
+          [attr.aria-describedby]="startErrors.length ? 'local-time start-error' : 'local-time'"
+          (input)="clearField('start')">
+        @if (startErrors.length) {
+          <p class="field-error" id="start-error">{{ startErrors.join(' ') }}</p>
+        }
+      </div>
+      <div class="field">
+        <label for="end">Fin</label>
+        @let endErrors = errors('end');
+        <input id="end" type="datetime-local" formControlName="end" required
+          [attr.aria-invalid]="endErrors.length > 0"
+          [attr.aria-describedby]="endErrors.length ? 'local-time end-error' : 'local-time'"
+          (input)="clearField('end')">
+        @if (endErrors.length) {
+          <p class="field-error" id="end-error">{{ endErrors.join(' ') }}</p>
+        }
+      </div>
+    </div>
+  </fieldset>
+  <fieldset [disabled]="saving()">
+    <legend>Cliente</legend>
+    <div class="fields">
+      <div class="field">
+        <label for="customer-name">Nombre</label>
+        @let nameErrors = errors('name');
+        <input id="customer-name" formControlName="name" required autocomplete="name"
+          [attr.aria-invalid]="nameErrors.length > 0"
+          [attr.aria-describedby]="nameErrors.length ? 'customer-name-error' : null"
+          (input)="clearField('name')">
+        @if (nameErrors.length) {
+          <p class="field-error" id="customer-name-error">{{ nameErrors.join(' ') }}</p>
+        }
+      </div>
+      <div class="field">
+        <label for="customer-email">Correo electrónico</label>
+        @let emailErrors = errors('email');
+        <input id="customer-email" type="email" formControlName="email" required autocomplete="email"
+          [attr.aria-invalid]="emailErrors.length > 0"
+          [attr.aria-describedby]="emailErrors.length ? 'customer-email-error' : null"
+          (input)="clearField('email')">
+        @if (emailErrors.length) {
+          <p class="field-error" id="customer-email-error">{{ emailErrors.join(' ') }}</p>
+        }
+      </div>
+    </div>
+  </fieldset>
+  @if (problem(); as error) {
+    <p class="problem" role="alert">{{ error.message }}</p>
+  }
+  <div class="actions">
+    <button type="submit" class="primary" [disabled]="saving()">Crear reserva</button>
+    @if (saving()) {
+      <span role="status">Guardando reserva…</span>
+    }
+  </div>
+</form>
