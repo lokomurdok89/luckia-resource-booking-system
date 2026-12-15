@@ -63,6 +63,8 @@ La semilla tiene identificadores fijos: reiniciar los contenedores no duplica ni
 
 **Prueba en dos ventanas.** Abre el listado en una y una reserva pendiente en la otra. Confirma la reserva sin solapes: la fila cambia sin recargar. Abre el mismo detalle en ambas y cancela desde la segunda. SignalR envía solo el ID tras el commit. Las vistas consultan de nuevo la API al recibir el aviso o al reconectar. La notificación en vivo es de mejor esfuerzo, independiente de la entrega durable de RabbitMQ.
 
+Si una lectura en segundo plano falla por un problema transitorio, la vista la reintenta una vez. Si no se recupera, conserva los datos y los borradores, indica que la información puede estar desactualizada y ofrece **Reintentar actualización**. El reintento nunca repite una confirmación ni una cancelación.
+
 ## Arquitectura
 
 La API sigue una **arquitectura hexagonal**: HTTP es el adaptador de entrada y Application define los puertos que implementa Infrastructure para persistencia y mensajería. El [contrato HTTP y de eventos](docs/contract.md) describe las cinco operaciones, los errores y el formato de fechas.
@@ -147,7 +149,9 @@ sequenceDiagram
 | Consumo | Cola `bookings.notifications`, enlazada a ambas claves. |
 | Fallo persistente | Exchange directo `bookings.dead`, clave `notification.failed`, cola `bookings.notifications.dlq`. |
 
-El publicador declara la topología antes de enviar, incluso si el Worker todavía no arrancó. Consulta lotes de hasta 20 registros cada segundo y reintenta los que sigan pendientes. El Worker rechaza mensajes inválidos; ante un fallo de persistencia hace tres intentos por defecto (esperas de 250 y 500 ms) antes de enviar a la DLQ. `Notifications__MaxAttempts` admite de 1 a 10 intentos. `X-Correlation-Id` permite seguir la operación en los eventos y logs; **`EventId`** es la clave que evita avisos duplicados.
+El publicador declara la topología antes de enviar, incluso si el Worker todavía no arrancó. Consulta lotes de hasta 20 registros cada segundo y reintenta los que sigan pendientes. Si RabbitMQ devuelve un evento sin ruta, el publicador aplaza 30 segundos los eventos de esa reserva y sigue con las demás. El plazo se guarda en memoria: un reinicio puede adelantar el reintento, pero el evento permanece en PostgreSQL hasta que el broker confirme la publicación.
+
+El Worker rechaza mensajes inválidos; ante un fallo de persistencia hace tres intentos por defecto (esperas de 250 y 500 ms) antes de enviar a la DLQ. `Notifications__MaxAttempts` admite de 1 a 10 intentos. `X-Correlation-Id` permite seguir la operación en los eventos y logs; **`EventId`** es la clave que evita avisos duplicados.
 
 Tras confirmar o cancelar una reserva, puedes comprobar el resultado sin enviar ningún correo:
 
@@ -160,7 +164,7 @@ docker compose exec postgres psql -U bookings -c "SELECT event_id, kind, correla
 
 ## Pruebas
 
-**58 pruebas superadas:** 37 de .NET (11 dominio, 5 aplicación, 6 arquitectura, 15 integración), 17 de Angular y 4 de Playwright. Además se comprobaron las trazas y la recuperación ante fallos. [NetArchTest](tests/Bookings.Architecture.Tests/HexagonalDependenciesTests.cs) comprueba dependencias compiladas; la suite revisa también las referencias declaradas. La prueba de [concurrencia](tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs) sincroniza dos confirmaciones: una obtiene `200` y genera un evento; la otra recibe `409` y sigue pendiente sin eventos.
+**60 pruebas superadas:** 38 de .NET (11 dominio, 5 aplicación, 6 arquitectura, 16 integración), 18 de Angular y 4 de Playwright. Los vídeos reflejan la ejecución anterior a las dos nuevas pruebas. Además se comprobaron las trazas y la recuperación ante fallos. [NetArchTest](tests/Bookings.Architecture.Tests/HexagonalDependenciesTests.cs) comprueba dependencias compiladas; la suite revisa también las referencias declaradas. La prueba de [concurrencia](tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs) sincroniza dos confirmaciones: una obtiene `200` y genera un evento; la otra recibe `409` y sigue pendiente sin eventos.
 
 Para repetirlas necesitas el SDK **.NET 8**, Node.js 24, Chrome y Docker. Ejecuta primero `node scripts/init.mjs` desde la raíz.
 
@@ -185,6 +189,13 @@ node scripts/verify-messaging.mjs
 Para parar solo estos entornos sin perder sus datos: `docker compose -p luckia-tests stop` y `docker compose -p luckia-resilience stop`.
 
 **Desarrollo del frontal.** Con la API levantada, ejecuta `docker compose stop web` y `npm --prefix web start`. La etiqueta `api-base` de `web/src/index.html` configura la base. Por defecto, `/api` se sirve mediante el proxy de nginx o el proxy de desarrollo; este último admite `LUCKIA_API_PROXY_TARGET` (por defecto `http://localhost:5080`).
+
+Si personalizas los puertos en `.env`, Angular no los lee automáticamente. Usa el mismo `WEB_PORT` que espera la API para el origen de SignalR y apunta el proxy a `API_PORT`. Por ejemplo, para `WEB_PORT=4300` y `API_PORT=5088`, en PowerShell:
+
+```powershell
+$env:LUCKIA_API_PROXY_TARGET = 'http://localhost:5088'
+npm --prefix web start -- --port 4300
+```
 
 ## Decisiones
 
