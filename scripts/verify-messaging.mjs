@@ -12,6 +12,9 @@ const env = {
 };
 const compose = (...args) => execFileSync('docker', ['compose', '-p', 'luckia-resilience', ...args],
   { env, encoding: 'utf8', timeout: 300_000, stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+// The GitHub runner supports health waits on up, but not on start.
+const restoreService = service => compose('up', '-d', '--no-deps', '--no-recreate',
+  '--wait', '--wait-timeout', '150', service);
 const sql = query => compose('exec', '-T', 'postgres', 'psql', '-U', 'bookings', '-Atc', query);
 const api = 'http://127.0.0.1:5082';
 const correlation = randomUUID();
@@ -55,7 +58,7 @@ async function post(path, body, status) {
   return response.json();
 }
 
-compose('up', '-d', '--build', '--wait', 'postgres', 'rabbitmq', 'api', 'worker');
+compose('up', '-d', '--build', '--wait', '--wait-timeout', '180', 'postgres', 'rabbitmq', 'api', 'worker');
 const healthy = async () => fetch(api + '/health', { signal: AbortSignal.timeout(6000) })
   .then(response => response.ok).catch(() => false);
 await waitFor('API healthy', healthy);
@@ -72,7 +75,7 @@ try {
   assert.equal(sql('select count(*) ' + outbox + ' and processed_at_utc is null'), '1');
   console.log('CA10: HTTP 200, 1 pending');
 } finally {
-  compose('start', '--wait', 'rabbitmq');
+  restoreService('rabbitmq');
 }
 await waitFor('CA10: published and persisted', () => sql(
   `select count(*) from notifications.messages where correlation_id = '${correlation}'
@@ -107,6 +110,6 @@ try {
   assert.equal(failures.length, 3);
   console.log('Worker: 3 attempts, no infinite requeue');
 } finally {
-  compose('start', '--wait', 'postgres');
+  restoreService('postgres');
 }
 await waitFor('API recovered', healthy);
