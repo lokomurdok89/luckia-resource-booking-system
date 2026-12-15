@@ -6,10 +6,10 @@
   <a class="button primary" routerLink="/bookings/new">Nueva reserva</a>
 </div>
 
-<section class="panel" aria-labelledby="filter-title">
+<section class="panel filter-panel" aria-labelledby="filter-title">
   <h2 id="filter-title">Filtros</h2>
   <form [formGroup]="form" (ngSubmit)="apply()">
-    <p id="filter-help">Introduce las fechas y horas en tu horario local.</p>
+    <p class="help" id="filter-help">Introduce las fechas y horas en tu horario local.</p>
     <div class="fields filters">
       <div class="field">
         <label for="filter-resource">Recurso</label>
@@ -53,8 +53,8 @@
   </form>
 </section>
 
-<section class="panel" aria-labelledby="results-title">
-  <h2 id="results-title">Resultados</h2>
+<section class="panel result-panel" aria-labelledby="results-title">
+  <h2 id="results-title" class="results-title">Resultados</h2>
   @let result = state();
   @if (result.kind === 'error') {
     <p class="problem" role="alert">{{ result.problem.message }}</p>
@@ -67,7 +67,14 @@
   } @else {
     @let page = result.kind === 'loaded' ? result.page : null;
     @let rows = page?.items ?? [];
+    @if (rows.length) {
+      <p class="table-note help">
+        Selecciona una fila para ver su detalle.
+        <span class="table-hint">Desplaza la tabla para ver todas las columnas.</span>
+      </p>
+    }
     <app-generic-table
+      class="booking-table"
       [items]="rows"
       [rowKey]="bookingKey"
       [columnCount]="5"

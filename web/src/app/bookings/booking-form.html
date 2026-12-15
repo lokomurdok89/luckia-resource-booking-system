@@ -1,6 +1,6 @@
 <div class="page-heading">
   <div>
-    <a routerLink="/bookings">Volver a reservas</a>
+    <a class="back-link" routerLink="/bookings">Volver a reservas</a>
     <h1>Nueva reserva</h1>
     <p>Indica el recurso, el horario y los datos de la persona solicitante.</p>
   </div>
@@ -9,7 +9,7 @@
 <form class="panel booking-form" [formGroup]="form" (ngSubmit)="submit()">
   <fieldset [disabled]="saving()">
     <legend>Recurso y horario</legend>
-    <p id="local-time">Introduce las fechas y horas en tu horario local.</p>
+    <p class="help" id="local-time">Introduce las fechas y horas en tu horario local.</p>
     <div class="field">
       <label for="resource">Recurso</label>
       @let resourceErrors = errors('resourceId');

@@ -1,21 +1,21 @@
 <div class="page-heading">
   <div>
-    <a routerLink="/bookings">Volver a reservas</a>
+    <a class="back-link" routerLink="/bookings">Volver a reservas</a>
     <h1>Detalle de reserva</h1>
   </div>
 </div>
 
 @let result = state();
 @if (result.kind === 'loading') {
-  <p class="panel" role="status">Cargando reserva…</p>
+  <p class="panel detail-panel" role="status">Cargando reserva…</p>
 } @else if (result.kind === 'error') {
-  <div class="panel">
+  <div class="panel detail-panel">
     <p class="problem" role="alert">{{ result.problem.message }}</p>
     <button type="button" (click)="retry()">Reintentar</button>
   </div>
 } @else {
   @let booking = result.booking;
-  <section class="panel" aria-labelledby="booking-title">
+  <section class="panel detail-panel" aria-labelledby="booking-title">
     <div class="page-heading">
       <h2 id="booking-title">{{ booking.resourceId }}</h2>
       <span class="status" [attr.data-status]="booking.status">{{ labels[booking.status] }}</span>
@@ -32,7 +32,7 @@
   </section>
 
   @if (booking.status !== 'Cancelled' || statusMessage() || actionError()) {
-    <section class="panel" aria-labelledby="actions-title">
+    <section class="panel detail-panel" aria-labelledby="actions-title">
       <h2 id="actions-title">Acciones</h2>
       @if (booking.status !== 'Cancelled') {
         <div class="field">
