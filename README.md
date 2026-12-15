@@ -61,7 +61,16 @@ flowchart LR
   Worker -. Npgsql .-> PG
 ```
 
-La API compone dependencias y adapta HTTP a comandos y consultas. Application coordina mediante puertos. Domain no depende del transporte, de EF ni de MediatR. El repositorio trabaja con el agregado, no expone IQueryable. En lectura, los criterios filtran en SQL sin tracking, con desempate por ID y paginación antes de materializar. La SPA organiza vistas en `web/src/app/bookings`, cliente y errores en `data`, y tabla en `shared`. Los parámetros de URL gobiernan el listado.
+**Dónde hacer un cambio:**
+
+- **HTTP:** `Bookings.Api` compone el host y adapta las peticiones. El controlador delega en el mediador. Los modelos de salida son los de Application: no hay una segunda copia para HTTP.
+- **Casos de uso:** en `Bookings.Application/Features/Bookings` cada operación reúne su comando o consulta, handler y validación cuando procede. Los puertos se definen en `Abstractions` y los comportamientos transversales en `Behaviors`.
+- **Reglas:** `Bookings.Domain` contiene el agregado, los objetos de valor, los eventos internos y la Specification. No depende de HTTP, EF ni MediatR.
+- **Datos:** `Bookings.Infrastructure/Persistence` implementa los puertos. El repositorio trabaja con el agregado, sin exponer IQueryable. Las lecturas filtran en SQL sin tracking, con desempate por ID y paginación antes de materializar.
+- **Mensajería:** `Bookings.Contracts` publica los eventos V1 y claves de enrutamiento. Infrastructure y el Worker compilan el mismo archivo de topología de `src/Bookings.Messaging` mediante un enlace de MSBuild. No es otro proyecto ni obliga al Worker a referenciar Infrastructure.
+- **SPA:** en `web/src/app`, `features/bookings` contiene las vistas, modelos y cliente de reservas; `core` configura el transporte y normaliza errores HTTP; `shared` contiene la tabla genérica. Los parámetros de URL gobiernan el listado.
+
+**Compatibilidad de EF:** el historial de migraciones y el snapshot conservan sus nombres y contenido originales. Los namespaces de `Booking`, `BookingsDbContext` y `OutboxMessage` mantienen las identidades usadas por EF aunque cambie su ubicación física.
 
 ```mermaid
 sequenceDiagram
