@@ -6,7 +6,10 @@ import { loadEnvFile } from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 
 loadEnvFile();
-const env = { ...process.env, DB_PORT: '55434', AMQP_PORT: '55674', MANAGEMENT_PORT: '15674', API_PORT: '5082' };
+const env = {
+  ...process.env, DB_PORT: '55434', AMQP_PORT: '55674', MANAGEMENT_PORT: '15674', API_PORT: '5082',
+  OTEL_EXPORTER_OTLP_ENDPOINT: '' // This isolated failure test does not start Jaeger.
+};
 const compose = (...args) => execFileSync('docker', ['compose', '-p', 'luckia-resilience', ...args],
   { env, encoding: 'utf8', timeout: 300_000, stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 const sql = query => compose('exec', '-T', 'postgres', 'psql', '-U', 'bookings', '-Atc', query);
@@ -29,7 +32,8 @@ async function waitFor(label, check) {
 async function publish(payload) {
   const response = await fetch('http://127.0.0.1:15674/api/exchanges/%2F/bookings.events/publish', {
     method: 'POST',
-    headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/json' },
+    // Do not reuse a management socket left idle while rabbitmqctl polls the queues.
+    headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/json', Connection: 'close' },
     body: JSON.stringify({
       properties: { content_type: 'application/json', correlation_id: correlation },
       routing_key: 'booking.confirmed.v1', payload, payload_encoding: 'string'

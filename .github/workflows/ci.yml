@@ -1,0 +1,45 @@
+name: Bookings CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Initialize local configuration
+        run: |
+          dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature
+          node scripts/init.mjs
+      - name: Build and test .NET with PostgreSQL and RabbitMQ
+        run: |
+          dotnet build Bookings.sln -c Release
+          node scripts/test.mjs -c Release --no-build
+          docker compose -p luckia-tests stop
+      - name: Build Angular and run Karma
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: Install Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Playwright and distributed trace
+        run: node scripts/e2e.mjs
+      - name: Outbox recovery, redelivery and dead letters
+        run: node scripts/verify-messaging.mjs
