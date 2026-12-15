@@ -1,10 +1,15 @@
 # Luckia · Reservas de recursos
 
-Varias personas pueden solicitar el mismo recurso y horario. **Solo se confirma una reserva cuando no se solapa con otra ya confirmada.** Las solicitudes pendientes pueden coexistir y dos reservas consecutivas pueden compartir la hora de cambio. La confirmación no depende de que RabbitMQ esté disponible.
+¿Qué ocurre si dos equipos intentan confirmar la misma sala para horarios que se solapan? **Solo una reserva se confirma.** La otra sigue pendiente y ambas ventanas se actualizan sin recargar.
 
-[![Ver la demostración de la aplicación de reservas de Luckia](docs/demo/portada-video.png)](docs/demo/luckia-demo.mp4)
+[![Ver el resumen de Luckia en 1 minuto y 15 segundos](docs/demo/portada-resumen.png)](docs/demo/luckia-resumen.mp4)
 
-**[Ver la demostración · 6:20 · MP4 1080p · 9,5 MB](docs/demo/luckia-demo.mp4)** · [Matriz de cumplimiento y evidencias](docs/cumplimiento.md)
+**[Ver resumen · 1:15](docs/demo/luckia-resumen.mp4)** · [Demostración completa · 6:20](docs/demo/luckia-demo.mp4) · [Matriz de cumplimiento](docs/cumplimiento.md)
+
+El resumen muestra cuándo se rechaza un solape, cómo se actualizan dos ventanas con SignalR y por qué se puede confirmar una reserva aunque RabbitMQ esté caído.
+
+<details>
+<summary>Capítulos de la demostración completa</summary>
 
 | Tiempo | Recorrido | Tiempo | Verificación técnica |
 | --- | --- | --- | --- |
@@ -14,7 +19,9 @@ Varias personas pueden solicitar el mismo recurso y horario. **Solo se confirma 
 | 02:18 | Solape y adyacencia | 04:52 | Dos confirmaciones simultáneas |
 | 02:45 | SignalR en dos ventanas | 05:11 | Tests, definición de CI y Playwright |
 
-La grabación usa datos ficticios y muestra las horas en UTC. Incluye explicaciones en pantalla, sin audio. Si el visor no reproduce el MP4, descarga el archivo y ábrelo localmente.
+</details>
+
+Ambos vídeos son MP4 a 1080p con texto en pantalla, sin audio. Usan datos ficticios y horarios UTC. Si el visor no reproduce el MP4, descárgalo y ábrelo localmente.
 
 [Arranque](#arranque) · [Recorrido](#recorrido) · [Arquitectura](#arquitectura) · [Mensajería](#mensajería) · [Pruebas](#pruebas) · [Decisiones](#decisiones)
 
