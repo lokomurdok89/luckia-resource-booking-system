@@ -212,6 +212,29 @@ describe('Angular bookings routes and HTTP', () => {
     expect(TestBed.inject(Router).url).toBe('/bookings?resourceId=Room-A&page=2&sort=-start');
   });
 
+  it('refreshes a compact UUID detail only for the booking on the current route', async () => {
+    const routeId = sample.id.replaceAll('-', '').toUpperCase();
+    const otherId = 'd74ca520-0a05-451a-9d65-bbc7bee6d2e4';
+    const url = api + '/' + routeId;
+    const harness = await RouterTestingHarness.create('/bookings/' + routeId);
+    http.expectOne({ url, method: 'GET' }).flush(sample);
+    harness.detectChanges();
+
+    changes.next(otherId);
+    http.expectNone(request => request.url.startsWith(api + '/'));
+    changes.next(sample.id);
+    http.expectOne({ url, method: 'GET' }).flush({ ...sample, status: 'Confirmed' });
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('[data-status]')?.textContent).toContain('Confirmada');
+
+    await harness.navigateByUrl('/bookings/' + otherId);
+    const otherRead = http.expectOne({ url: api + '/' + otherId, method: 'GET' });
+    changes.next(sample.id);
+    http.expectNone(request => request.url.startsWith(api + '/'));
+    expect(otherRead.cancelled).toBeFalse();
+    otherRead.flush({ ...sample, id: otherId, resourceId: 'Room-B' });
+  });
+
   it('reconciles after an in-flight action without resetting its error or the reason draft', async () => {
     const harness = await RouterTestingHarness.create('/bookings/' + sample.id);
     const url = api + '/' + sample.id;

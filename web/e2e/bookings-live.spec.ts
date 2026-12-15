@@ -6,7 +6,7 @@ test('refreshes list and detail through actual SignalR without resetting focus o
   const booking = await createBooking(request, input);
   const detail = await context.newPage();
   const listUrl = '/bookings?resourceId=' + input.resourceId + '&sort=-start';
-  const detailUrl = '/bookings/' + booking.id;
+  const detailUrl = '/bookings/' + booking.id.replaceAll('-', '').toUpperCase();
 
   const [listSocket, detailSocket] = await Promise.all([
     openLivePage(page, listUrl),

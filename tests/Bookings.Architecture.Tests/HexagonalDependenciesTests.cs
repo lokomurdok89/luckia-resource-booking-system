@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Xml.Linq;
 using NetArchTest.Rules;
 using Xunit;
 
@@ -47,5 +48,18 @@ public sealed class HexagonalDependenciesTests
         Assert.True(rule.IsSuccessful, $"{project} uses forbidden dependencies: {string.Join(", ", rule.FailingTypeNames ?? [])}");
         Assert.DoesNotContain(assembly.GetReferencedAssemblies(), reference =>
             Projects.Contains(reference.Name) && !allowed.Contains(reference.Name));
+        Assert.DoesNotContain(ReadProjectReferences(project), reference => !allowed.Contains(reference));
+    }
+
+    private static IEnumerable<string> ReadProjectReferences(string project)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Bookings.sln")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+
+        var csproj = XDocument.Load(Path.Combine(directory.FullName, "src", project, project + ".csproj"));
+        return csproj.Descendants(csproj.Root!.Name.Namespace + "ProjectReference")
+            .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value.Replace('\\', '/')));
     }
 }

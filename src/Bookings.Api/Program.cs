@@ -16,6 +16,7 @@ app.UseMiddleware<CorrelationMiddleware>();
 app.UseMiddleware<ApiErrorMiddleware>();
 app.UseStatusCodePages();
 app.UseCors();
+app.UseBookingHubOrigins();
 app.UseSwagger();
 app.UseSwaggerUI();
 app.MapControllers();

@@ -37,8 +37,11 @@ internal static class BookingApiExtensions
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen();
         services.AddCors(options => options.AddDefaultPolicy(policy => policy
-            .WithOrigins(configuration["Cors:Origin"] ?? "http://localhost:4200").AllowAnyHeader().AllowAnyMethod()
+            .WithOrigins(GetUiOrigin(configuration)).AllowAnyHeader().AllowAnyMethod()
             .WithExposedHeaders("Location", HttpCorrelationContext.Header)));
         return services;
     }
+
+    internal static string GetUiOrigin(IConfiguration configuration) =>
+        configuration["Cors:Origin"] ?? "http://localhost:4200";
 }

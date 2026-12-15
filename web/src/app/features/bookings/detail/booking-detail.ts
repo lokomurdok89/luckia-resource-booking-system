@@ -52,7 +52,12 @@ export class BookingDetail {
       switchMap(id => merge(
         this.reload,
         this.updates.changes$.pipe(
-          filter(changedId => changedId === null || changedId === id.toLowerCase()),
+          filter(changedId => {
+            if (changedId === null) return true;
+            // The API accepts compact GUIDs in the route, but the hub sends hyphenated GUIDs.
+            const routeId = id.toLowerCase();
+            return routeId === changedId || routeId === changedId.replaceAll('-', '');
+          }),
           map(() => 'background' as const)
         )
       ).pipe(
