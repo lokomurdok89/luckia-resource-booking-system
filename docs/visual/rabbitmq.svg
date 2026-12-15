@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="137" height="28" viewBox="0 0 137 28" role="img" aria-label="RabbitMQ 4.3.2">
+  <rect x=".5" y=".5" width="136" height="27" rx="6" fill="#173730" stroke="#659284"/>
+  <g fill="none" stroke="#ffc874" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 14h4m4.5 0h2m0 0v-4h3m-3 4v4.5h3"/><rect x="15" y="11.8" width="4.5" height="4.5" rx=".8"/><path d="M9.5 14h1.5m14-4h1m-1 8.5h1"/></g>
+  <text x="32" y="18.6" fill="#fff8e9" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="650">RabbitMQ 4.3.2</text>
+</svg>

@@ -9,7 +9,7 @@
     "feedback_links": false,
     "repository": {
       "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
-      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+      "revision": "9f4ba5151238c7452251ea7694430d7d2ac5715c"
     },
     "legend": {
       "mode": "hidden"
@@ -22,7 +22,7 @@
     {
       "id": "api",
       "label": "Api",
-      "sublabel": "Composición",
+      "sublabel": "Host HTTP",
       "type": "backend",
       "brand": "dotnet",
       "sources": [
@@ -33,18 +33,18 @@
         }
       ],
       "pos": [
-        38,
-        79
+        30,
+        74
       ],
       "size": [
-        112,
-        64
+        130,
+        68
       ]
     },
     {
       "id": "infra",
       "label": "Infrastructure",
-      "sublabel": "Adaptadores",
+      "sublabel": "EF Core · Outbox",
       "type": "backend",
       "sources": [
         {
@@ -54,12 +54,12 @@
         }
       ],
       "pos": [
-        201,
-        79
+        218,
+        74
       ],
       "size": [
-        150,
-        64
+        154,
+        68
       ]
     },
     {
@@ -80,18 +80,18 @@
         }
       ],
       "pos": [
-        424,
-        79
+        448,
+        74
       ],
       "size": [
-        139,
-        64
+        144,
+        68
       ]
     },
     {
       "id": "domain",
       "label": "Domain",
-      "sublabel": "Reglas de Booking",
+      "sublabel": "Invariantes",
       "type": "backend",
       "sources": [
         {
@@ -106,18 +106,18 @@
         }
       ],
       "pos": [
-        617,
-        79
+        643,
+        74
       ],
       "size": [
-        130,
-        64
+        142,
+        68
       ]
     },
     {
       "id": "contracts",
       "label": "Contracts",
-      "sublabel": "Mensajes V1",
+      "sublabel": "Eventos V1",
       "type": "backend",
       "sources": [
         {
@@ -132,12 +132,12 @@
         }
       ],
       "pos": [
-        425,
-        218
+        448,
+        209
       ],
       "size": [
-        137,
-        64
+        144,
+        68
       ]
     },
     {
@@ -154,12 +154,12 @@
         }
       ],
       "pos": [
-        198,
-        218
+        213,
+        209
       ],
       "size": [
-        156,
-        64
+        164,
+        68
       ]
     }
   ],
@@ -167,27 +167,32 @@
     {
       "id": "api-infra",
       "from": "api",
-      "to": "infra"
+      "to": "infra",
+      "variant": "emphasis"
     },
     {
       "id": "infra-app",
       "from": "infra",
-      "to": "app"
+      "to": "app",
+      "variant": "emphasis"
     },
     {
       "id": "app-domain",
       "from": "app",
-      "to": "domain"
+      "to": "domain",
+      "variant": "emphasis"
     },
     {
       "id": "infra-contracts",
       "from": "infra",
-      "to": "contracts"
+      "to": "contracts",
+      "variant": "default"
     },
     {
       "id": "worker-contracts",
       "from": "worker",
-      "to": "contracts"
+      "to": "contracts",
+      "variant": "default"
     }
   ],
   "boundaries": [
@@ -197,6 +202,14 @@
       "wraps": [
         "app",
         "domain"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Mensajería",
+      "wraps": [
+        "worker",
+        "contracts"
       ]
     }
   ]

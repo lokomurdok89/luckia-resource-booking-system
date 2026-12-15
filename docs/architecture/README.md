@@ -183,6 +183,8 @@ docker compose -p luckia-resilience stop
 
 ## Diagramas editables
 
-Los seis [diseños de Archify](archify/) incluyen las referencias al código de `6341aae`. Las imágenes de 2400 px se capturaron con Playwright a partir de los HTML de Archify, con tipografía y colores ajustados para leerlas en GitHub. Pulsa una imagen para ampliarla. Cada desplegable conserva la vista Mermaid y enlaza su JSON editable.
+Los seis [diseños de Archify](archify/) incluyen las referencias al código de `9f4ba51`. Las imágenes de 2400 px se capturaron con Playwright a partir de los HTML de Archify, con tipografía y colores ajustados para leerlas en GitHub. Pulsa una imagen para ampliarla. Cada desplegable conserva la vista Mermaid y enlaza su JSON editable.
+
+En el [mapa de ejecución](../../README.md#servicios-en-ejecución), las flechas OTLP representan la exportación de trazas de la API y del Worker a Jaeger. Los dos bloques de PostgreSQL separan responsabilidades, no servidores. El publicador es un servicio en segundo plano de la API, no un contenedor adicional.
 
 La secuencia de Archify muestra un orden posible tras el commit. Las ramas paralelas de Mermaid aclaran qué operaciones pueden adelantarse: la respuesta HTTP no espera al broker y el Worker puede recibir el evento antes del marcado de la Outbox.

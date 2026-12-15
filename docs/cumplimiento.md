@@ -2,7 +2,7 @@
 
 Las capturas del [resumen de 1:15](../README.md#demostración) corresponden a **bc9947b**. El cierre recoge las 60 pruebas verificadas en **8696dd0**. [Arranque](../README.md#arranque) · [Pruebas](../README.md#pruebas) · [Contrato](contract.md).
 
-**Cómo leer la evidencia:** «prueba» significa que se ejecutó la suite o el escenario indicado; «inspección» identifica código o documentación revisados sin atribuirles una prueba específica. Las marcas de tiempo corresponden al resumen. La [ejecución #1](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/runs/49644429843) de `6341aae` superó las 60 pruebas y la traza, pero falló al recuperar RabbitMQ en el ensayo adicional.
+**Cómo leer la evidencia:** «prueba» significa que se ejecutó la suite o el escenario indicado; «inspección» identifica código o documentación revisados sin atribuirles una prueba específica. Las marcas de tiempo corresponden al resumen. La [ejecución #2 de GitHub Actions](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/runs/49650912419) de `9f4ba51` completó las **60 pruebas**, la traza distribuida y el ensayo de resiliencia.
 
 ## Ejecución local
 
@@ -15,9 +15,23 @@ Las capturas del [resumen de 1:15](../README.md#demostración) corresponden a **
 | Resiliencia | HTTP 200 con un evento pendiente. Tras recuperar RabbitMQ se publicó y persistió. El duplicado dejó una sola fila. JSON inválido, V1 incompleto y fallo de persistencia acabaron en DLQ; el último tras tres intentos. Se recuperó PostgreSQL. | [Ensayo aislado](../scripts/verify-messaging.mjs) superado en local con la corrección de `0adea30`. |
 | Rechazo de publicación | Una ruta sin enlace deja pendientes dos eventos de esa reserva; otra avanza. Tras corregir la ruta y adelantar el reloj de prueba, se reciben ambos en orden sin reiniciar la API. | [OutboxRejectionTests](../tests/Bookings.Api.IntegrationTests/Messaging/OutboxRejectionTests.cs) con PostgreSQL y RabbitMQ reales. |
 | Entrega limpia | En **bc9947b**: seis servicios; tres semillas futuras con los mismos IDs tras reiniciar la API. Swagger con 5 operaciones, preflight CORS y health correctos. | Exportación `git archive`, sin `.env` ni artefactos de build, e instrucciones del [README](../README.md#arranque) con puertos y volúmenes independientes. |
-| Pipeline | El runner no admitía `start --wait`. Ambos servicios vuelven con `up --no-deps --no-recreate --wait --wait-timeout 150`, sin omitir sus controles de salud. | [Workflow](../.github/workflows/ci.yml) · [Ejecuciones por revisión](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/workflows/ci.yml) |
+| Pipeline | RabbitMQ y PostgreSQL se recuperan con `up --no-deps --no-recreate --wait --wait-timeout 150`, sin omitir sus controles de salud. | [Workflow](../.github/workflows/ci.yml) · [Ejecuciones por revisión](https://github.com/lokomurdok89/luckia-resource-booking-system/actions/workflows/ci.yml) |
 
 En `0adea30` se repitieron las 60 pruebas y el ensayo de resiliencia. Docker agotó sus subredes automáticas. La ejecución final de Playwright usó una subred privada explícita para `luckia-e2e`, sin alterar los tiempos de espera ni las comprobaciones. La exportación limpia de `bc9947b` se hizo en el mismo equipo, no en una reinstalación del sistema operativo.
+
+## Cuándo se ejecuta CI
+
+El [workflow](../.github/workflows/ci.yml) filtra por rutas. Se evalúa el conjunto de cambios del push de rama o de la PR, no solo su último commit.
+
+| Cambio o evento | Resultado esperado |
+| --- | --- |
+| Solo `README.md`, solo `docs/**` o ambas rutas | No se inicia el workflow. |
+| Código, pruebas, scripts, Compose, dependencias o el propio workflow | Compilación y verificación completas. |
+| Documentación y cualquier ruta no excluida, incluso `web/README.md` | Verificación completa. |
+| Nueva ejecución automática del mismo evento y la misma rama o PR | Sustituye a la anterior de ese grupo. El push y la PR no se cancelan mutuamente. |
+| `workflow_dispatch` | Verificación completa e independiente. |
+
+CI #2 acredita la suite anterior al filtro. El cambio de disparadores se comprobó localmente con `actionlint` y 54 combinaciones de evento y rutas; falta observarlo en GitHub. Si se exige el check de CI para integrar cambios, habrá que mover el filtro al interior del workflow para que una PR documental también publique un resultado.
 
 ## §§1–3 · Objetivo, alcance y dominio
 
@@ -77,7 +91,7 @@ Las referencias E2E corresponden al [recorrido funcional](../web/e2e/bookings-wo
 | B2 · Arquitectura | Verificado. NetArchTest y lista de referencias permitidas aplicada a ensamblados y ProjectReference, incluso sin uso. Véase §4. |
 | B3 · OpenTelemetry | Verificado. [Contexto AMQP](../src/Bookings.Messaging/BookingTracing.cs), [WAF hasta el broker](../tests/Bookings.Api.IntegrationTests/Messaging/OutboxTracingTests.cs), [Jaeger hasta el Worker](../scripts/e2e.mjs). |
 | B4 · Concurrencia | Verificado. [Tres pruebas](../tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs): barrera tras la consulta de solape, bloqueo de recurso y mismo ID. Dos IDs incompatibles: 200/409, una Confirmed con evento y una Pending sin evento. Resumen 00:29. |
-| B5 · CI y E2E | [GitHub Actions](../.github/workflows/ci.yml) compila y ejecuta las suites. [Playwright](../web/e2e/) pasó las cuatro pruebas en local y en GitHub. La última etapa adicional se informa por separado. |
+| B5 · CI y E2E | [GitHub Actions](../.github/workflows/ci.yml) compila y ejecuta las suites. [Playwright](../web/e2e/) pasó las cuatro pruebas en local y en GitHub. La comprobación adicional de recuperación, duplicados y DLQ también pasó en CI #2. |
 
 **§11.** [README](../README.md): variante Angular, comandos, semillas, estructura, dos diagramas Mermaid, topología, declaración de IA, límites y mejoras. [Cinco mini-ADR](../README.md#decisiones): validación, mediador, solape, Outbox y tabla. [Compose](../docker-compose.yml) incluye consola, API, Worker, web y Jaeger. Historial incremental consultable con `git log --oneline`. Para consultar el repositorio privado y sus ejecuciones se necesita acceso en GitHub.
 

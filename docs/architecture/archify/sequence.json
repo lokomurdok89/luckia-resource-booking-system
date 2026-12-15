@@ -9,7 +9,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
-      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+      "revision": "9f4ba5151238c7452251ea7694430d7d2ac5715c"
     }
   },
   "participants": [
@@ -29,7 +29,7 @@
     {
       "id": "api",
       "type": "backend",
-      "label": "API",
+      "label": "API .NET 8",
       "sources": [
         {
           "path": "src/Bookings.Api/Controllers/BookingsController.cs",
@@ -156,13 +156,13 @@
   "segments": [
     {
       "from": 150,
-      "to": 359,
-      "label": "Petición HTTP"
+      "to": 345,
+      "label": "01 · Confirmación"
     },
     {
-      "from": 365,
+      "from": 358,
       "to": 637,
-      "label": "Outbox en segundo plano"
+      "label": "02 · Entrega diferida"
     }
   ],
   "messages": [
@@ -179,7 +179,7 @@
       "from": "api",
       "to": "pg",
       "y": 190,
-      "label": "Bloquear y consultar"
+      "label": "Bloqueo y lectura"
     },
     {
       "id": "guardar",
@@ -212,29 +212,29 @@
       "y": 312,
       "label": "200 Confirmed",
       "variant": "return",
-      "note": "No espera al publicador."
+      "note": "Sin esperar al broker"
     },
     {
       "id": "leer",
       "from": "publisher",
       "to": "pg",
-      "y": 374,
+      "y": 381,
       "label": "Leer pendientes"
     },
     {
       "id": "publicar",
       "from": "publisher",
       "to": "rabbit",
-      "y": 410,
+      "y": 422,
       "label": "BookingConfirmedV1",
       "variant": "emphasis",
-      "note": "Entrega y confirmación de envío sin orden fijo."
+      "note": "El consumo puede adelantarse al marcado."
     },
     {
       "id": "aceptar",
       "from": "rabbit",
       "to": "publisher",
-      "y": 481,
+      "y": 489,
       "label": "Confirma el envío",
       "variant": "return"
     },
@@ -242,7 +242,7 @@
       "id": "procesar",
       "from": "publisher",
       "to": "pg",
-      "y": 515,
+      "y": 520,
       "label": "Marcar enviado"
     },
     {
@@ -258,14 +258,14 @@
       "from": "worker",
       "to": "pg",
       "y": 585,
-      "label": "Insertar por EventId"
+      "label": "Persistir una sola vez por EventId"
     },
     {
       "id": "ack",
       "from": "worker",
       "to": "rabbit",
       "y": 620,
-      "label": "ACK de consumo",
+      "label": "ACK",
       "variant": "return"
     }
   ],

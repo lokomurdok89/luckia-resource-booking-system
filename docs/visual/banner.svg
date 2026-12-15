@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" role="img" aria-labelledby="title desc">
+  <title id="title">Una sala. Una confirmación.</title>
+  <desc id="desc">Agenda de Room-A en UTC: la reserva de 10:00 a 11:00 está confirmada. La solicitud de 10:30 a 11:30 recibe 409 al confirmar y sigue pendiente. La franja de 11:00 a 12:00 es adyacente.</desc>
+  <defs>
+    <linearGradient id="surface" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#102b29"/>
+      <stop offset="1" stop-color="#163d36"/>
+    </linearGradient>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0v9" stroke="#ffc874" stroke-width="3" opacity=".21"/>
+    </pattern>
+  </defs>
+
+  <rect width="1000" height="300" rx="18" fill="url(#surface)"/>
+
+  <g font-family="Segoe UI, system-ui, sans-serif">
+    <text x="40" y="104" fill="#fff8e9" font-size="62" font-weight="750" letter-spacing="-1.4">Una sala.</text>
+    <text x="40" y="172" fill="#bce8d0" font-size="52" font-weight="750" letter-spacing="-1.25">Una confirmación.</text>
+    <path d="M42 204h41" stroke="#ffc874" stroke-width="4" stroke-linecap="round"/>
+    <text x="40" y="241" fill="#e6eee4" font-size="25">Reservas de recursos</text>
+
+    <g>
+      <rect x="492" y="24" width="480" height="252" rx="14" fill="#102d2a" stroke="#6e9b8e" stroke-opacity=".55"/>
+      <text x="512" y="55" fill="#fff8e9" font-size="21" font-weight="700">Room-A</text>
+      <text x="948" y="55" text-anchor="end" fill="#bce8d0" font-size="20">Hora UTC</text>
+      <g stroke="#809f93" opacity=".46">
+        <path d="M512 93H952M512 93V259M732 93V259M952 93V259" fill="none"/>
+        <path d="M622 93V259M842 93V259" stroke-dasharray="3 5"/>
+      </g>
+      <g fill="#e6eee4" font-size="20" font-variant-numeric="tabular-nums">
+        <text x="512" y="85">10:00</text>
+        <text x="732" y="85" text-anchor="middle">11:00</text>
+        <text x="952" y="85" text-anchor="end">12:00</text>
+      </g>
+
+      <rect x="512" y="105" width="220" height="42" rx="8" fill="#bce8d0"/>
+      <path d="m531 126 6 6 11-12" fill="none" stroke="#153b32" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="562" y="134" fill="#153b32" font-size="21" font-weight="700">Confirmada</text>
+
+      <rect x="622" y="158" width="220" height="42" rx="8" fill="#583f25"/>
+      <rect x="622" y="158" width="220" height="42" rx="8" fill="url(#hatch)" stroke="#ffc874"/>
+      <text x="732" y="187" text-anchor="middle" fill="#fff2d6" font-size="24" font-weight="750">409</text>
+
+      <rect x="732" y="211" width="220" height="42" rx="8" fill="#153a34" stroke="#bce8d0" stroke-width="2"/>
+      <text x="842" y="240" text-anchor="middle" fill="#fff8e9" font-size="22" font-weight="700">Adyacente</text>
+    </g>
+  </g>
+</svg>

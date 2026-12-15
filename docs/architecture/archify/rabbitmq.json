@@ -9,7 +9,7 @@
     "feedback_links": false,
     "repository": {
       "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
-      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+      "revision": "9f4ba5151238c7452251ea7694430d7d2ac5715c"
     },
     "legend": {
       "mode": "hidden"
@@ -21,8 +21,8 @@
   "components": [
     {
       "id": "pub",
-      "label": "Publicador",
-      "sublabel": "API · Outbox",
+      "label": "API",
+      "sublabel": "Publicador",
       "type": "backend",
       "brand": "dotnet",
       "sources": [
@@ -43,12 +43,12 @@
         }
       ],
       "pos": [
-        35,
-        83
+        25,
+        79
       ],
       "size": [
-        125,
-        64
+        121,
+        68
       ]
     },
     {
@@ -70,12 +70,12 @@
         }
       ],
       "pos": [
-        220,
-        83
+        209,
+        79
       ],
       "size": [
-        166,
-        64
+        162,
+        68
       ]
     },
     {
@@ -96,12 +96,12 @@
         }
       ],
       "pos": [
-        492,
-        83
+        512,
+        79
       ],
       "size": [
-        162,
-        64
+        170,
+        68
       ]
     },
     {
@@ -123,12 +123,12 @@
         }
       ],
       "pos": [
-        748,
-        83
+        753,
+        79
       ],
       "size": [
-        137,
-        64
+        140,
+        68
       ]
     },
     {
@@ -154,12 +154,12 @@
         }
       ],
       "pos": [
-        491,
-        233
+        512,
+        217
       ],
       "size": [
-        164,
-        64
+        170,
+        68
       ]
     },
     {
@@ -180,12 +180,12 @@
         }
       ],
       "pos": [
-        210,
-        233
+        192,
+        217
       ],
       "size": [
-        186,
-        64
+        196,
+        68
       ]
     }
   ],
@@ -201,13 +201,15 @@
       "id": "topic-queue",
       "from": "topic",
       "to": "queue",
-      "label": "Dos claves V1"
+      "label": "2 rutas V1",
+      "variant": "emphasis"
     },
     {
       "id": "queue-worker",
       "from": "queue",
       "to": "worker",
-      "label": "Entrega"
+      "label": "Entrega",
+      "variant": "emphasis"
     },
     {
       "id": "queue-dead",
@@ -220,7 +222,8 @@
       "id": "dead-dlq",
       "from": "dead",
       "to": "dlq",
-      "label": "notification.failed"
+      "label": "notification.failed",
+      "variant": "dashed"
     }
   ],
   "boundaries": [

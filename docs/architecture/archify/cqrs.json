@@ -9,7 +9,7 @@
     "feedback_links": false,
     "repository": {
       "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
-      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+      "revision": "9f4ba5151238c7452251ea7694430d7d2ac5715c"
     },
     "legend": {
       "mode": "hidden"
@@ -33,18 +33,18 @@
         }
       ],
       "pos": [
-        52,
-        84
+        30,
+        80
       ],
       "size": [
-        141,
-        64
+        138,
+        68
       ]
     },
     {
       "id": "log",
       "label": "LoggingBehavior",
-      "sublabel": "Mide la duración",
+      "sublabel": "Duración",
       "type": "backend",
       "sources": [
         {
@@ -59,12 +59,12 @@
         }
       ],
       "pos": [
-        255,
-        84
+        231,
+        80
       ],
       "size": [
         169,
-        64
+        68
       ]
     },
     {
@@ -85,18 +85,18 @@
         }
       ],
       "pos": [
-        494,
-        84
+        471,
+        80
       ],
       "size": [
-        186,
-        64
+        185,
+        68
       ]
     },
     {
       "id": "write",
       "label": "Comandos",
-      "sublabel": "Repositorio y agregado",
+      "sublabel": "Agregado Booking",
       "type": "backend",
       "sources": [
         {
@@ -116,18 +116,18 @@
         }
       ],
       "pos": [
-        348,
-        236
+        226,
+        221
       ],
       "size": [
-        164,
-        64
+        153,
+        68
       ]
     },
     {
       "id": "unit",
       "label": "Unit of Work",
-      "sublabel": "Guarda cambios",
+      "sublabel": "Reserva y Outbox",
       "type": "backend",
       "sources": [
         {
@@ -142,18 +142,18 @@
         }
       ],
       "pos": [
-        344,
-        348
+        221,
+        333
       ],
       "size": [
-        172,
-        64
+        163,
+        68
       ]
     },
     {
       "id": "read",
       "label": "Consultas",
-      "sublabel": "Listado · detalle",
+      "sublabel": "Lista y detalle",
       "type": "backend",
       "sources": [
         {
@@ -168,18 +168,18 @@
         }
       ],
       "pos": [
-        593,
-        236
+        490,
+        221
       ],
       "size": [
-        141,
-        64
+        148,
+        68
       ]
     },
     {
       "id": "store",
       "label": "Read store",
-      "sublabel": "Sin seguimiento EF",
+      "sublabel": "AsNoTracking",
       "type": "backend",
       "sources": [
         {
@@ -189,18 +189,18 @@
         }
       ],
       "pos": [
-        590,
-        348
+        489,
+        333
       ],
       "size": [
-        147,
-        64
+        150,
+        68
       ]
     },
     {
       "id": "pg",
       "label": "PostgreSQL",
-      "sublabel": "Una sola base",
+      "sublabel": "Una base de datos",
       "type": "database",
       "brand": "postgresql",
       "sources": [
@@ -216,12 +216,12 @@
         }
       ],
       "pos": [
-        64,
-        310
+        25,
+        333
       ],
       "size": [
-        162,
-        64
+        147,
+        68
       ]
     }
   ],
@@ -240,18 +240,18 @@
       "id": "val-write",
       "from": "val",
       "to": "write",
-      "label": "Válido"
+      "variant": "emphasis"
     },
     {
       "id": "val-read",
       "from": "val",
-      "to": "read",
-      "label": "Válida"
+      "to": "read"
     },
     {
       "id": "write-unit",
       "from": "write",
-      "to": "unit"
+      "to": "unit",
+      "variant": "emphasis"
     },
     {
       "id": "read-store",
@@ -262,13 +262,13 @@
       "id": "unit-pg",
       "from": "unit",
       "to": "pg",
-      "label": "Commit"
+      "label": "SQL",
+      "variant": "emphasis"
     },
     {
       "id": "store-pg",
       "from": "store",
       "to": "pg",
-      "label": "SELECT",
       "fromSide": "bottom",
       "toSide": "bottom"
     }

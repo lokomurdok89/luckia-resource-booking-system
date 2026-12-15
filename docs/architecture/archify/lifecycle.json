@@ -9,7 +9,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
-      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+      "revision": "9f4ba5151238c7452251ea7694430d7d2ac5715c"
     }
   },
   "mainPath": [
@@ -21,7 +21,7 @@
       "id": "pendiente",
       "type": "start",
       "label": "Pendiente",
-      "sublabel": "Al crear",
+      "sublabel": "No ocupa la franja",
       "sources": [
         {
           "path": "src/Bookings.Domain/Entities/Booking.cs",
@@ -47,7 +47,7 @@
       "id": "confirmada",
       "type": "success",
       "label": "Confirmada",
-      "sublabel": "Ocupa el intervalo",
+      "sublabel": "Bloquea la franja",
       "sources": [
         {
           "path": "src/Bookings.Domain/Entities/Booking.cs",
@@ -73,7 +73,7 @@
       "id": "cancelada",
       "type": "neutral",
       "label": "Cancelada",
-      "sublabel": "Estado terminal",
+      "sublabel": "Sin más cambios",
       "sources": [
         {
           "path": "src/Bookings.Domain/Entities/Booking.cs",
@@ -95,7 +95,7 @@
       "id": "confirmar",
       "from": "pendiente",
       "to": "confirmada",
-      "label": "Confirmar sin solape",
+      "label": "Sin solape → confirmar",
       "variant": "emphasis"
     },
     {

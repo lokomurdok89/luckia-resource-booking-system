@@ -2,14 +2,14 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Reservas y notificaciones",
+    "title": "Reservas · procesos, datos y trazas",
     "output": "system.html",
     "locale": "es",
     "quality_profile": "showcase",
     "feedback_links": false,
     "repository": {
       "url": "https://github.com/lokomurdok89/luckia-resource-booking-system.git",
-      "revision": "6341aae42d488c3217cb798901ef06e257694bc5"
+      "revision": "9f4ba5151238c7452251ea7694430d7d2ac5715c"
     },
     "legend": {
       "mode": "hidden"
@@ -22,7 +22,7 @@
     {
       "id": "web",
       "label": "Angular",
-      "sublabel": "Navegador · nginx",
+      "sublabel": "Listado y detalle",
       "type": "frontend",
       "brand": "angular",
       "sources": [
@@ -43,18 +43,18 @@
         }
       ],
       "pos": [
-        40,
-        88
+        28,
+        72
       ],
       "size": [
-        120,
-        64
+        140,
+        68
       ]
     },
     {
       "id": "api",
-      "label": "API REST",
-      "sublabel": "Casos de uso",
+      "label": "API .NET 8",
+      "sublabel": "Application · Domain",
       "type": "backend",
       "brand": "dotnet",
       "sources": [
@@ -75,18 +75,18 @@
         }
       ],
       "pos": [
-        250,
-        88
+        245,
+        72
       ],
       "size": [
-        122,
-        64
+        172,
+        68
       ]
     },
     {
       "id": "db",
-      "label": "Reservas",
-      "sublabel": "PostgreSQL · Outbox",
+      "label": "PostgreSQL",
+      "sublabel": "Reserva + Outbox",
       "type": "database",
       "brand": "postgresql",
       "sources": [
@@ -102,17 +102,17 @@
         }
       ],
       "pos": [
-        243,
-        243
+        20,
+        245
       ],
       "size": [
-        136,
-        64
+        156,
+        68
       ]
     },
     {
       "id": "pub",
-      "label": "Publicador",
+      "label": "Infrastructure",
       "sublabel": "Outbox Publisher",
       "type": "backend",
       "sources": [
@@ -133,12 +133,12 @@
         }
       ],
       "pos": [
-        445,
-        88
+        245,
+        245
       ],
       "size": [
-        130,
-        64
+        172,
+        68
       ]
     },
     {
@@ -160,18 +160,18 @@
         }
       ],
       "pos": [
-        450,
-        243
+        492,
+        245
       ],
       "size": [
-        120,
-        64
+        142,
+        68
       ]
     },
     {
       "id": "worker",
       "label": "Worker",
-      "sublabel": "Proceso independiente",
+      "sublabel": "Notifications",
       "type": "backend",
       "brand": "dotnet",
       "sources": [
@@ -192,18 +192,18 @@
         }
       ],
       "pos": [
-        670,
-        243
+        711,
+        72
       ],
       "size": [
-        146,
-        64
+        158,
+        68
       ]
     },
     {
       "id": "notes",
-      "label": "Notificaciones",
-      "sublabel": "PostgreSQL · messages",
+      "label": "PostgreSQL",
+      "sublabel": "Notificaciones",
       "type": "database",
       "brand": "postgresql",
       "sources": [
@@ -214,12 +214,43 @@
         }
       ],
       "pos": [
-        663,
-        88
+        711,
+        245
       ],
       "size": [
-        160,
-        64
+        158,
+        68
+      ]
+    },
+    {
+      "id": "trace",
+      "label": "Jaeger",
+      "sublabel": "OpenTelemetry",
+      "type": "cloud",
+      "sources": [
+        {
+          "path": "src/Bookings.Messaging/BookingTelemetryRegistration.cs",
+          "line": 14,
+          "end_line": 27
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 56,
+          "end_line": 56
+        },
+        {
+          "path": "docker-compose.yml",
+          "line": 73,
+          "end_line": 73
+        }
+      ],
+      "pos": [
+        492,
+        72
+      ],
+      "size": [
+        142,
+        68
       ]
     }
   ],
@@ -241,13 +272,16 @@
       "id": "api-db",
       "from": "api",
       "to": "db",
-      "label": "Lee y guarda"
+      "label": "Commit",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "emphasis"
     },
     {
       "id": "pub-db",
       "from": "pub",
       "to": "db",
-      "label": "Lee y marca"
+      "label": "Outbox"
     },
     {
       "id": "pub-mq",
@@ -261,19 +295,33 @@
       "from": "mq",
       "to": "worker",
       "label": "Entrega",
-      "variant": "dashed"
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
     },
     {
       "id": "worker-notes",
       "from": "worker",
       "to": "notes",
-      "label": "Inserta"
+      "label": "EventId"
+    },
+    {
+      "id": "api-traces",
+      "from": "api",
+      "to": "trace",
+      "label": "OTLP"
+    },
+    {
+      "id": "worker-traces",
+      "from": "worker",
+      "to": "trace",
+      "label": "OTLP"
     }
   ],
   "boundaries": [
     {
       "kind": "region",
-      "label": "API · .NET 8",
+      "label": "API · Hexagonal",
       "wraps": [
         "api",
         "pub"

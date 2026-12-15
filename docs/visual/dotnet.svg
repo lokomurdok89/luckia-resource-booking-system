@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="28" viewBox="0 0 84 28" role="img" aria-label=".NET 8">
+  <rect x=".5" y=".5" width="83" height="27" rx="6" fill="#173730" stroke="#659284"/>
+  <g fill="none" stroke="#bce8d0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 9-4 5 4 5m6-10 4 5-4 5m-2-10-2 10"/></g>
+  <text x="32" y="18.6" fill="#fff8e9" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="650">.NET 8</text>
+</svg>
