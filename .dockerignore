@@ -13,3 +13,6 @@
 **/bin
 **/*.user
 **/.env*
+**/test-results
+**/playwright-report
+**/blob-report

@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject } from 'rxjs';
 import { API_BASE } from '../../core/config/api-base';
 import { problemInterceptor } from '../../core/http/problem.interceptor';
+import { BookingUpdates } from './booking-updates';
 import { BookingDetail } from './detail/booking-detail';
 import { BookingForm } from './form/booking-form';
 import { BookingList } from './list/booking-list';
@@ -26,8 +28,10 @@ const sample: Booking = {
 
 describe('Angular bookings routes and HTTP', () => {
   let http: HttpTestingController;
+  let changes: Subject<string | null>;
 
   beforeEach(() => {
+    changes = new Subject();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -37,6 +41,7 @@ describe('Angular bookings routes and HTTP', () => {
         ]),
         provideHttpClient(withInterceptors([problemInterceptor])),
         provideHttpClientTesting(),
+        { provide: BookingUpdates, useValue: { changes$: changes.asObservable() } },
         { provide: API_BASE, useValue: '/test-api' }
       ]
     });
@@ -178,6 +183,61 @@ describe('Angular bookings routes and HTTP', () => {
     http.expectNone(api);
     expect(view.querySelector('#start-error')?.textContent).toContain('en el futuro');
     expect(view.querySelector('#end-error')?.textContent).toContain('posterior al inicio');
+  });
+
+  it('updates the current list query without replacing focused rows or draft filters', async () => {
+    const harness = await RouterTestingHarness.create('/bookings?resourceId=Room-A&page=2&sort=-start');
+    const query = () => http.expectOne(req => req.url === api && req.params.get('page') === '2' &&
+      req.params.get('sort') === '-start' && req.params.get('resourceId') === 'Room-A');
+    query().flush({ items: [sample], page: 2, pageSize: 10, totalCount: 11 });
+    harness.detectChanges();
+
+    const view = harness.routeNativeElement!;
+    const row = view.querySelector<HTMLElement>('tbody tr')!;
+    writeInput(view, '#filter-resource', 'Borrador');
+    row.focus();
+    changes.next(sample.id);
+    harness.detectChanges();
+    expect(document.activeElement).toBe(row);
+    expect(row.querySelector('[data-status]')?.textContent).toContain('Pendiente');
+
+    query().flush({
+      items: [{ ...sample, status: 'Confirmed' }], page: 2, pageSize: 10, totalCount: 11
+    });
+    harness.detectChanges();
+    expect(view.querySelector('tbody tr')).toBe(row);
+    expect(document.activeElement).toBe(row);
+    expect(row.querySelector('[data-status]')?.textContent).toContain('Confirmada');
+    expect(view.querySelector<HTMLInputElement>('#filter-resource')?.value).toBe('Borrador');
+    expect(TestBed.inject(Router).url).toBe('/bookings?resourceId=Room-A&page=2&sort=-start');
+  });
+
+  it('reconciles after an in-flight action without resetting its error or the reason draft', async () => {
+    const harness = await RouterTestingHarness.create('/bookings/' + sample.id);
+    const url = api + '/' + sample.id;
+    http.expectOne(url).flush(sample);
+    harness.detectChanges();
+
+    const view = harness.routeNativeElement!;
+    writeInput(view, '#cancellation-reason', 'Borrador');
+    changes.next('d74ca520-0a05-451a-9d65-bbc7bee6d2e4');
+    http.expectNone(url);
+
+    changes.next(null);
+    const readBeforeAction = http.expectOne({ url, method: 'GET' });
+    view.querySelector<HTMLButtonElement>('button.primary')!.click();
+    expect(readBeforeAction.cancelled).toBeTrue();
+    changes.next(sample.id);
+    http.expectNone(url);
+
+    http.expectOne({ url: url + '/confirm', method: 'POST' }).flush({
+      code: 'booking.overlap'
+    }, { status: 409, statusText: 'Conflict' });
+    http.expectOne({ url, method: 'GET' }).flush(sample);
+    harness.detectChanges();
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('coincide con este horario');
+    expect(view.querySelector<HTMLInputElement>('#cancellation-reason')?.value).toBe('Borrador');
+    expect(view.querySelector('[data-status]')?.textContent).toContain('Pendiente');
   });
 
   it('posts local wall times as UTC ISO and associates server validation with each field', async () => {

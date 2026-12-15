@@ -1,14 +1,16 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, distinctUntilChanged, filter, finalize, map, of, startWith, Subject, switchMap, takeUntil, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, filter, finalize, map, merge, of, startWith, Subject, switchMap, takeUntil, tap } from 'rxjs';
 import { ApiProblem } from '../../../core/http/api-problem';
 import { bookingProblemMessage } from '../booking-problem-message';
 import { statusLabel } from '../booking-status-label';
+import { BookingUpdates } from '../booking-updates';
 import { BookingsApi } from '../bookings-api';
 import { Booking } from '../models/booking';
+import { preserveResultFocus } from '../preserve-result-focus';
 
 type DetailState =
   | { kind: 'loading' }
@@ -24,7 +26,13 @@ type DetailState =
 export class BookingDetail {
   private readonly api = inject(BookingsApi);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly reload = new Subject<void>();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('detailHeading');
+  private readonly updates = inject(BookingUpdates);
+  private readonly reload = new Subject<'foreground' | 'background'>();
+  private readonly actionStarts = new Subject<void>();
+  private refreshAfterAction = false;
   private readonly route = inject(ActivatedRoute);
   private readonly routeId = this.route.paramMap.pipe(
     map(params => params.get('id') ?? ''),
@@ -41,25 +49,47 @@ export class BookingDetail {
 
   constructor() {
     this.routeId.pipe(
-      switchMap(id => this.reload.pipe(
-        startWith(undefined),
-        tap(() => {
+      switchMap(id => merge(
+        this.reload,
+        this.updates.changes$.pipe(
+          filter(changedId => changedId === null || changedId === id.toLowerCase()),
+          map(() => 'background' as const)
+        )
+      ).pipe(
+        startWith('foreground' as const),
+        filter(mode => {
+          if (mode === 'foreground' || !this.sending()) return true;
+          this.refreshAfterAction = true;
+          return false;
+        }),
+        tap(mode => {
+          if (mode !== 'foreground') return;
+          this.refreshAfterAction = false;
           this.actionError.set(null);
           this.statusMessage.set('');
           this.reason.reset();
         }),
-        switchMap(() => this.api.get(id).pipe(
-          map((booking): DetailState => ({ kind: 'loaded', booking })),
-          startWith<DetailState>({ kind: 'loading' }),
-          catchError((problem: ApiProblem) => of<DetailState>({ kind: 'error', problem }))
-        ))
+        switchMap(mode => {
+          const request = this.api.get(id).pipe(
+            map((booking): DetailState => ({ kind: 'loaded', booking })),
+            catchError((problem: ApiProblem) => (mode === 'background' && this.state().kind !== 'loading')
+              ? EMPTY
+              : of<DetailState>({ kind: 'error', problem })),
+            takeUntil(this.actionStarts.pipe(tap(() => { this.refreshAfterAction = true; })))
+          );
+          return mode === 'foreground'
+            ? request.pipe(startWith<DetailState>({ kind: 'loading' }))
+            : request.pipe(tap(() => preserveResultFocus(
+              this.host.nativeElement, this.heading()?.nativeElement, this.injector
+            )));
+        })
       )),
       takeUntilDestroyed()
     ).subscribe(state => this.state.set(state));
   }
 
   protected retry(): void {
-    if (!this.sending()) this.reload.next();
+    if (!this.sending()) this.reload.next('foreground');
   }
 
   protected update(action: 'confirm' | 'cancel'): void {
@@ -71,11 +101,18 @@ export class BookingDetail {
     this.actionError.set(null);
     this.statusMessage.set('');
     this.sending.set(true);
+    this.actionStarts.next();
     const request = action === 'confirm' ? this.api.confirm(id) : this.api.cancel(id, this.reason.value.trim());
     request.pipe(
       takeUntil(this.routeId.pipe(filter(nextId => nextId !== currentRouteId))),
       takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.sending.set(false))
+      finalize(() => {
+        this.sending.set(false);
+        if (this.refreshAfterAction && !this.destroyRef.destroyed && this.route.snapshot.paramMap.get('id') === currentRouteId) {
+          this.refreshAfterAction = false;
+          this.reload.next('background');
+        }
+      })
     ).subscribe({
       next: booking => {
         this.state.set({ kind: 'loaded', booking });

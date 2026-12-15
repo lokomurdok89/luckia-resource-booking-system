@@ -1,19 +1,21 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { catchError, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
+import { catchError, EMPTY, map, merge, of, startWith, Subject, switchMap, tap } from 'rxjs';
 import { ApiProblem } from '../../../core/http/api-problem';
 import { GenericTable } from '../../../shared/generic-table/generic-table';
 import { TableRow } from '../../../shared/generic-table/table-row';
 import { bookingProblemMessage } from '../booking-problem-message';
 import { statusLabel } from '../booking-status-label';
+import { BookingUpdates } from '../booking-updates';
 import { BookingsApi } from '../bookings-api';
 import { localDateInput, localDateToIso } from '../local-date';
 import { Booking } from '../models/booking';
 import { BookingFilters } from '../models/booking-filters';
 import { BookingPage } from '../models/booking-page';
+import { preserveResultFocus } from '../preserve-result-focus';
 
 const FIRST_PAGE = 1;
 const DEFAULT_FILTERS: Omit<BookingFilters, 'page'> = {
@@ -39,6 +41,10 @@ export class BookingList {
   private readonly api = inject(BookingsApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly resultsHeading = viewChild<ElementRef<HTMLElement>>('resultsHeading');
+  private readonly updates = inject(BookingUpdates);
   private readonly reload = new Subject<void>();
 
   protected readonly state = signal<ListState>({ kind: 'loading' });
@@ -62,13 +68,24 @@ export class BookingList {
           to: localDateInput(filters.to)
         });
       }),
-      switchMap(filters => this.reload.pipe(
-        startWith(undefined),
-        switchMap(() => this.api.list(filters).pipe(
-          map((page): ListState => ({ kind: 'loaded', page })),
-          startWith<ListState>({ kind: 'loading' }),
-          catchError((problem: ApiProblem) => of<ListState>({ kind: 'error', problem }))
-        ))
+      switchMap(filters => merge(
+        this.reload.pipe(map(() => 'foreground' as const)),
+        this.updates.changes$.pipe(map(() => 'background' as const))
+      ).pipe(
+        startWith('foreground' as const),
+        switchMap(mode => {
+          const request = this.api.list(filters).pipe(
+            map((page): ListState => ({ kind: 'loaded', page })),
+            catchError((problem: ApiProblem) => (mode === 'background' && this.state().kind !== 'loading')
+              ? EMPTY
+              : of<ListState>({ kind: 'error', problem }))
+          );
+          return mode === 'foreground'
+            ? request.pipe(startWith<ListState>({ kind: 'loading' }))
+            : request.pipe(tap(() => preserveResultFocus(
+              this.host.nativeElement, this.resultsHeading()?.nativeElement, this.injector
+            )));
+        })
       )),
       takeUntilDestroyed()
     ).subscribe(state => this.state.set(state));
