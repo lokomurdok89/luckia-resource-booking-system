@@ -14,6 +14,7 @@ namespace Bookings.Api.IntegrationTests.Fixtures;
 public sealed class ApiFixture : WebApplicationFactory<Program>
 {
     private readonly ConfirmationGate gate = new();
+    internal ApiTestClock Clock { get; } = new();
     private static string Broker => Environment.GetEnvironmentVariable("ConnectionStrings__RabbitMq")
         ?? throw new InvalidOperationException("Run node scripts/test.mjs to start the isolated PostgreSQL/RabbitMQ test stack.");
 
@@ -24,6 +25,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>
         builder.UseSetting("Seed:Enabled", "false");
         builder.ConfigureServices(services =>
         {
+            services.AddSingleton<TimeProvider>(Clock);
             var implementation = services.Last(x => x.ServiceType == typeof(IBookingRepository)).ImplementationType!;
             services.RemoveAll<IBookingRepository>();
             services.AddScoped<IBookingRepository>(sp =>
