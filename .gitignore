@@ -1,4 +1,4 @@
-/LUCKIA_LOOP.md
+/*_LOOP.md
 /*.pdf
 **/bin/
 **/obj/
@@ -8,6 +8,16 @@ node_modules/
 dist/
 coverage/
 .env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+.codex/
+.agents/
+.engram/
+graphify-out/
 .vs/
 .idea/
 *.user
