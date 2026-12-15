@@ -10,7 +10,7 @@
   <p class="panel detail-panel" role="status">Cargando reserva…</p>
 } @else if (result.kind === 'error') {
   <div class="panel detail-panel">
-    <p class="problem" role="alert">{{ result.problem.message }}</p>
+    <p class="problem" role="alert">{{ problemMessage(result.problem) }}</p>
     <button type="button" (click)="retry()">Reintentar</button>
   </div>
 } @else {
@@ -53,7 +53,7 @@
         <p role="status">{{ message }}</p>
       }
       @if (actionError(); as problem) {
-        <p class="problem" role="alert">{{ problem.message }}</p>
+        <p class="problem" role="alert">{{ problemMessage(problem) }}</p>
         <button type="button" (click)="retry()">Recargar detalle</button>
       }
     </section>

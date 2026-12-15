@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { GenericTable, TableRow } from './generic-table';
+import { GenericTable } from './generic-table';
+import { TableRow } from './table-row';
 
 interface Item { id: string; title: string }
 

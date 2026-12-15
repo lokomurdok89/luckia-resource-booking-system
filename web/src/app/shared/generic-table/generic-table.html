@@ -10,7 +10,7 @@
       } @else {
         @for (item of items(); track rowKey()(item)) {
           <tr tabindex="0" (click)="rowClick.emit(item)" (keydown.enter)="rowClick.emit(item)">
-            <ng-container [ngTemplateOutlet]="row()" [ngTemplateOutletContext]="{ $implicit: item }" />
+            <ng-container [ngTemplateOutlet]="row().template" [ngTemplateOutletContext]="{ $implicit: item }" />
           </tr>
         } @empty {
           <tr><td class="table-message" [attr.colspan]="columnCount()">{{ emptyText() }}</td></tr>

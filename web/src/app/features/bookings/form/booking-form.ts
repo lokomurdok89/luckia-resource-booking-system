@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { BookingsApi } from '../data/bookings-api';
-import { ApiProblem } from '../data/problem';
-import { localDateToIso } from './local-date';
+import { ApiProblem } from '../../../core/http/api-problem';
+import { bookingProblemMessage } from '../booking-problem-message';
+import { BookingsApi } from '../bookings-api';
+import { localDateToIso } from '../local-date';
+import { future, localTime, nameLength, requiredText, validRange } from './booking-form.validators';
 
 const fieldKeys = {
   resourceId: 'resourceId',
@@ -15,21 +17,6 @@ const fieldKeys = {
   end: 'end'
 } as const;
 type Field = keyof typeof fieldKeys;
-
-const requiredText: ValidatorFn = control => String(control.value).trim() ? null : { required: true };
-const nameLength: ValidatorFn = control => String(control.value).trim().length <= 100 ? null : { maxlength: true };
-const localTime: ValidatorFn = control =>
-  !control.value || localDateToIso(control.value) ? null : { localTime: true };
-const future: ValidatorFn = control => {
-  const iso = localDateToIso(control.value);
-  return !iso || new Date(iso).getTime() > Date.now() ? null : { future: true };
-};
-
-const validRange: ValidatorFn = control => {
-  const start = localDateToIso(control.get('start')?.value ?? '');
-  const end = localDateToIso(control.get('end')?.value ?? '');
-  return start && end && start >= end ? { range: true } : null;
-};
 
 @Component({
   selector: 'app-booking-form',
@@ -44,6 +31,7 @@ export class BookingForm {
 
   protected readonly saving = signal(false);
   protected readonly problem = signal<ApiProblem | null>(null);
+  protected readonly problemMessage = bookingProblemMessage;
   protected readonly form = inject(FormBuilder).nonNullable.group({
     resourceId: ['', requiredText],
     name: ['', [requiredText, nameLength]],
@@ -71,7 +59,7 @@ export class BookingForm {
     if (problem?.fields[fieldKeys[field]]) {
       const fields = { ...problem.fields };
       delete fields[fieldKeys[field]];
-      this.problem.set(new ApiProblem(problem.message, fields));
+      this.problem.set(new ApiProblem(problem.status, problem.code, fields));
     }
   }
 

@@ -1,12 +1,10 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, InjectionToken } from '@angular/core';
-import { Booking, BookingFilters, BookingPage, CreateBooking } from './bookings';
-
-export const API_BASE = new InjectionToken<string>('API base', {
-  providedIn: 'root',
-  factory: () => inject(DOCUMENT).querySelector('meta[name="api-base"]')?.getAttribute('content') || '/api'
-});
+import { inject, Injectable } from '@angular/core';
+import { API_BASE } from '../../core/config/api-base';
+import { Booking } from './models/booking';
+import { BookingFilters } from './models/booking-filters';
+import { BookingPage } from './models/booking-page';
+import { CreateBooking } from './models/create-booking';
 
 @Injectable({ providedIn: 'root' })
 export class BookingsApi {

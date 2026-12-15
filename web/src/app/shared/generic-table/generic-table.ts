@@ -1,18 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, contentChild, Directive, input, output, TemplateRef } from '@angular/core';
-
-interface RowContext<T> {
-  $implicit: T;
-}
-
-@Directive({ selector: 'ng-template[appTableRow]' })
-export class TableRow<T> {
-  readonly appTableRow = input.required<readonly T[]>();
-
-  static ngTemplateContextGuard<T>(_directive: TableRow<T>, context: unknown): context is RowContext<T> {
-    return true;
-  }
-}
+import { ChangeDetectionStrategy, Component, contentChild, input, output, TemplateRef } from '@angular/core';
+import { TableRow } from './table-row';
 
 @Component({
   selector: 'app-generic-table',
@@ -30,5 +18,5 @@ export class GenericTable<T> {
   readonly rowClick = output<T>();
 
   protected readonly header = contentChild.required<TemplateRef<unknown>>('header');
-  protected readonly row = contentChild.required(TableRow, { read: TemplateRef<RowContext<T>> });
+  protected readonly row = contentChild.required(TableRow<T>);
 }

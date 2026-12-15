@@ -1,15 +1,15 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Booking } from '../data/bookings';
-import { API_BASE } from '../data/bookings-api';
-import { problemInterceptor } from '../data/problem';
-import { BookingDetail } from './booking-detail';
-import { BookingForm } from './booking-form';
-import { BookingList } from './booking-list';
+import { API_BASE } from '../../core/config/api-base';
+import { problemInterceptor } from '../../core/http/problem.interceptor';
+import { BookingDetail } from './detail/booking-detail';
+import { BookingForm } from './form/booking-form';
+import { BookingList } from './list/booking-list';
 import { localDateInput } from './local-date';
+import { Booking } from './models/booking';
 
 const api = '/test-api/bookings';
 const sample: Booking = {
@@ -123,6 +123,30 @@ describe('Angular bookings routes and HTTP', () => {
     });
     harness.detectChanges();
     expect(document.activeElement).toBe(view.querySelector('#results-title'));
+  });
+
+  it('clears URL filters and restores matching form and request defaults', async () => {
+    const harness = await RouterTestingHarness.create('/bookings?resourceId=Room-A&page=2&pageSize=25&sort=-start');
+    http.expectOne(req => req.url === api && req.params.get('pageSize') === '25').flush({
+      items: [sample], page: 2, pageSize: 25, totalCount: 26
+    });
+    harness.detectChanges();
+
+    const view = harness.routeNativeElement!;
+    view.querySelector<HTMLButtonElement>('form button[type="button"]')!.click();
+    await harness.fixture.whenStable();
+    const request = http.expectOne(req => req.url === api);
+    expect(request.request.params.get('resourceId')).toBeNull();
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('pageSize')).toBe('10');
+    expect(request.request.params.get('sort')).toBe('start');
+    request.flush({ items: [sample], page: 1, pageSize: 10, totalCount: 1 });
+    harness.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe('/bookings');
+    expect(view.querySelector<HTMLInputElement>('#filter-resource')?.value).toBe('');
+    expect(view.querySelector<HTMLSelectElement>('#filter-sort')?.value).toBe('start');
+    expect(view.querySelector<HTMLSelectElement>('#filter-size')?.selectedOptions[0]?.textContent?.trim()).toBe('10');
   });
 
   it('ignores a confirmation still in flight when the detail navigates to another booking', async () => {

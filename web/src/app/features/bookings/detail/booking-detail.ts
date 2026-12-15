@@ -4,9 +4,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, filter, finalize, map, of, startWith, Subject, switchMap, takeUntil, tap } from 'rxjs';
-import { Booking, statusLabel } from '../data/bookings';
-import { BookingsApi } from '../data/bookings-api';
-import { ApiProblem } from '../data/problem';
+import { ApiProblem } from '../../../core/http/api-problem';
+import { bookingProblemMessage } from '../booking-problem-message';
+import { statusLabel } from '../booking-status-label';
+import { BookingsApi } from '../bookings-api';
+import { Booking } from '../models/booking';
 
 type DetailState =
   | { kind: 'loading' }
@@ -35,6 +37,7 @@ export class BookingDetail {
   protected readonly statusMessage = signal('');
   protected readonly reason = new FormControl('', { nonNullable: true });
   protected readonly labels = statusLabel;
+  protected readonly problemMessage = bookingProblemMessage;
 
   constructor() {
     this.routeId.pipe(

@@ -4,11 +4,25 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
-import { Booking, BookingFilters, BookingPage, BookingSort, statusLabel } from '../data/bookings';
-import { BookingsApi } from '../data/bookings-api';
-import { ApiProblem } from '../data/problem';
-import { GenericTable, TableRow } from '../shared/generic-table';
-import { localDateInput, localDateToIso } from './local-date';
+import { ApiProblem } from '../../../core/http/api-problem';
+import { GenericTable } from '../../../shared/generic-table/generic-table';
+import { TableRow } from '../../../shared/generic-table/table-row';
+import { bookingProblemMessage } from '../booking-problem-message';
+import { statusLabel } from '../booking-status-label';
+import { BookingsApi } from '../bookings-api';
+import { localDateInput, localDateToIso } from '../local-date';
+import { Booking } from '../models/booking';
+import { BookingFilters } from '../models/booking-filters';
+import { BookingPage } from '../models/booking-page';
+
+const FIRST_PAGE = 1;
+const DEFAULT_FILTERS: Omit<BookingFilters, 'page'> = {
+  resourceId: '',
+  from: '',
+  to: '',
+  sort: 'start',
+  pageSize: 10
+};
 
 type ListState =
   | { kind: 'loading' }
@@ -29,16 +43,11 @@ export class BookingList {
 
   protected readonly state = signal<ListState>({ kind: 'loading' });
   protected readonly filterProblem = signal('');
-  protected readonly form = inject(FormBuilder).nonNullable.group({
-    resourceId: '',
-    from: '',
-    to: '',
-    sort: 'start' as BookingSort,
-    pageSize: 10
-  });
+  protected readonly form = inject(FormBuilder).nonNullable.group(DEFAULT_FILTERS);
   protected readonly labels = statusLabel;
+  protected readonly problemMessage = bookingProblemMessage;
   protected readonly bookingKey = (booking: Booking) => booking.id;
-  protected readonly pageSizes = [10, 25, 50];
+  protected readonly pageSizes = [DEFAULT_FILTERS.pageSize, 25, 50];
 
   constructor() {
     this.route.queryParamMap.pipe(
@@ -79,8 +88,8 @@ export class BookingList {
       resourceId: values.resourceId.trim() || null,
       from: from || null,
       to: to || null,
-      sort: values.sort === 'start' ? null : values.sort,
-      pageSize: values.pageSize === 10 ? null : values.pageSize
+      sort: values.sort === DEFAULT_FILTERS.sort ? null : values.sort,
+      pageSize: values.pageSize === DEFAULT_FILTERS.pageSize ? null : values.pageSize
     };
     void this.router.navigate([], { relativeTo: this.route, queryParams });
   }
@@ -94,7 +103,7 @@ export class BookingList {
     resultsHeading.focus();
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { page: page === 1 ? null : page },
+      queryParams: { page: page === FIRST_PAGE ? null : page },
       queryParamsHandling: 'merge'
     });
   }
@@ -110,12 +119,12 @@ export class BookingList {
 
 function readFilters(params: ParamMap): BookingFilters {
   return {
-    resourceId: params.get('resourceId') ?? '',
-    from: params.get('from') ?? '',
-    to: params.get('to') ?? '',
-    sort: params.get('sort') === '-start' ? '-start' : 'start',
-    page: positiveInt(params.get('page'), 1, 2_147_483_647),
-    pageSize: positiveInt(params.get('pageSize'), 10, 100)
+    resourceId: params.get('resourceId') ?? DEFAULT_FILTERS.resourceId,
+    from: params.get('from') ?? DEFAULT_FILTERS.from,
+    to: params.get('to') ?? DEFAULT_FILTERS.to,
+    sort: params.get('sort') === '-start' ? '-start' : DEFAULT_FILTERS.sort,
+    page: positiveInt(params.get('page'), FIRST_PAGE, 2_147_483_647),
+    pageSize: positiveInt(params.get('pageSize'), DEFAULT_FILTERS.pageSize, 100)
   };
 }
 

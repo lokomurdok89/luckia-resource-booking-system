@@ -74,7 +74,7 @@
     </div>
   </fieldset>
   @if (problem(); as error) {
-    <p class="problem" role="alert">{{ error.message }}</p>
+    <p class="problem" role="alert">{{ problemMessage(error) }}</p>
   }
   <div class="actions">
     <button type="submit" class="primary" [disabled]="saving()">Crear reserva</button>

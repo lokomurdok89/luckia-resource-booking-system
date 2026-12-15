@@ -57,7 +57,7 @@
   <h2 #resultsHeading id="results-title" class="results-title" tabindex="-1">Resultados</h2>
   @let result = state();
   @if (result.kind === 'error') {
-    <p class="problem" role="alert">{{ result.problem.message }}</p>
+    <p class="problem" role="alert">{{ problemMessage(result.problem) }}</p>
     @for (field of ['resourceId', 'from', 'to', 'page', 'pageSize', 'sort']; track field) {
       @for (message of result.problem.fields[field] ?? []; track $index) {
         <p class="field-error">{{ message }}</p>
