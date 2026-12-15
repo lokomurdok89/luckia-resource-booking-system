@@ -20,11 +20,9 @@ Crea, confirma y cancela reservas de recursos. El listado y el detalle se actual
 
 ## Demostración
 
-[Descargar el MP4 · 1:15](https://github.com/lokomurdok89/luckia-resource-booking-system/raw/refs/heads/main/docs/demo/luckia-resumen.mp4) · 1080p · Texto en español, sin audio. En local, abre `docs/demo/luckia-resumen.mp4`.
+https://github.com/user-attachments/assets/ea7c70e0-048e-4339-86c3-31dc11753d7b
 
-<p align="center">
-  <a href="https://github.com/lokomurdok89/luckia-resource-booking-system/raw/refs/heads/main/docs/demo/luckia-resumen.mp4"><img src="docs/demo/portada-resumen.png" width="580" alt="Descargar el vídeo de 1:15: reservas solapadas, dos ventanas y recuperación de RabbitMQ"></a>
-</p>
+[Descargar el MP4 · 1:15](https://github.com/lokomurdok89/luckia-resource-booking-system/raw/refs/heads/main/docs/demo/luckia-resumen.mp4) · 1080p · Texto en español, sin audio. En local, abre `docs/demo/luckia-resumen.mp4`.
 
 ## Capturas
 
