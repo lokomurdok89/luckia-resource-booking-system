@@ -1,0 +1,85 @@
+# Luckia · Matriz de cumplimiento
+
+Revisión del código de **bc9947b**. Los cambios posteriores de entrega son documentación y vídeo. [Arranque y comandos](../README.md#pruebas) · [Contrato](contract.md) · [Grabación de 6:20](demo/luckia-demo.mp4).
+
+**Cómo leer la evidencia:** «prueba» significa que se ejecutó la suite o el escenario indicado; «inspección» identifica código o documentación revisados sin atribuirles una prueba específica. Los minutos corresponden al vídeo de datos sintéticos. No se han ejecutado jobs en GitHub ni publicado el repositorio.
+
+## Ejecución local
+
+| Comprobación | Resultado | Cómo repetir |
+| --- | --- | --- |
+| .NET Release | 37/37: dominio 11, aplicación 5, arquitectura 6, integración 15. Build sin errores ni advertencias. Repetido desde Git con SDK Linux 8.0.428. | `dotnet build Bookings.sln -c Release` y `node scripts/test.mjs -c Release --no-build` |
+| Angular | Build de producción y 17/17 pruebas con Chrome Headless | `npm --prefix web ci`, `npm --prefix web run build`, `npm --prefix web test` |
+| Navegador | 4/4 Playwright con Chrome; también 4/4 sobre el arranque limpio. No se suman dos veces. | [Preparar navegador](../README.md#pruebas) y `node scripts/e2e.mjs` |
+| Telemetría | Jaeger devolvió un árbol conectado HTTP → productor → consumidor de dos servicios. También se observó tras recuperar el broker. | [Comprobación automática](../scripts/e2e.mjs) y vídeo 04:31 |
+| Resiliencia | HTTP 200 con 1 pendiente; publicación y persistencia a los 394 ms de iniciar el sondeo tras restaurar el broker. Duplicado detectado en 354 ms, 1 fila. JSON inválido, V1 incompleto y fallo de escritura a DLQ; 3 intentos para el último. | [Ensayo aislado](../scripts/verify-messaging.mjs). Son tiempos observados, no garantías. |
+| Entrega limpia | Seis servicios; tres semillas futuras con los mismos IDs tras reiniciar la API. Swagger con 5 operaciones, preflight CORS y health correctos. | Exportación `git archive`, sin `.env` ni artefactos de build, e instrucciones del [README](../README.md#arranque) con puertos y volúmenes independientes. |
+| Pipeline | [Workflow](../.github/workflows/ci.yml) validado con actionlint 1.7.7. Los comandos de build y comprobación pasaron localmente. | GitHub Actions necesita un remoto y una ejecución posterior. El vídeo muestra el YAML y resultados locales, no un job remoto. |
+
+En el host de validación se agotaron las subredes automáticas de Docker. Para las pilas nuevas se usaron subredes privadas libres mediante overrides de red locales, sin cambios en los servicios distribuidos ni en las redes existentes. Las pruebas con servicios externos requieren Docker. Es una exportación limpia en el mismo equipo, no una reinstalación del sistema operativo.
+
+## §§1–3 · Objetivo, alcance y dominio
+
+| ID | Evidencia verificable |
+| --- | --- |
+| §1 | SPA Angular standalone y API .NET 8; [solución](../Bookings.sln), [cliente](../web/src/app/features/bookings/bookings-api.ts), [Compose](../docker-compose.yml). No se incluye autenticación, correo real, i18n ni nube. |
+| F1 | [Creación](../src/Bookings.Application/Features/Bookings/CreateBooking/) y [formulario](../web/src/app/features/bookings/form/). Pruebas CA1 y CA6. |
+| F2 | [Criterios y validador](../src/Bookings.Application/Features/Bookings/GetBookings/) y [lector](../src/Bookings.Infrastructure/Persistence/Repositories/BookingReadStore.cs). Intersección, orden por inicio e ID y paginación en SQL. CA9. |
+| F3 | [Confirmación](../src/Bookings.Application/Features/Bookings/ConfirmBooking/). Pruebas CA2–4 y B4. |
+| F4 | [Cancelación](../src/Bookings.Application/Features/Bookings/CancelBooking/) desde Pending o Confirmed; motivo opcional y estado terminal. [Prueba de dominio](../tests/Bookings.Domain.Tests/Entities/BookingTests.cs) y CA5. |
+| F5 | [Rutas](../web/src/main.ts) y [detalle](../web/src/app/features/bookings/detail/). Rango local, cliente, badge, timestamps y acciones por estado. CA7–8. |
+| F6 | [Publicador](../src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs) y [consumidor independiente](../src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs). Log estructurado e inserción de confirmación y cancelación. Vídeo 03:19. |
+| Estados y errores | [Booking](../src/Bookings.Domain/Entities/Booking.cs) solo cambia por Create, Confirm o Cancel. [Excepciones tipadas](../src/Bookings.Domain/Exceptions/). Pruebas de transición terminal, precedencia del estado inválido y ausencia de evento si hay conflicto. |
+| Fechas y cliente | [Objetos de valor](../src/Bookings.Domain/ValueObjects/), [validación](../src/Bookings.Application/Features/Bookings/CreateBooking/CreateBookingValidator.cs) y [conversión HTTP](../src/Bookings.Api/Serialization/OffsetDateJsonConverter.cs). Nombre 1–100, correo válido, reloj inyectado, inicio futuro, fin posterior y offset requerido. [Pruebas de rangos](../tests/Bookings.Domain.Tests/ValueObjects/DateRangeTests.cs) y [HTTP](../tests/Bookings.Api.IntegrationTests/Http/BookingsHttpTests.cs) comprueban UTC y extremos. |
+| Solape | [Specification](../src/Bookings.Domain/Specifications/ConfirmedOverlappingBookingSpec.cs) y [pruebas](../tests/Bookings.Domain.Tests/Specifications/ConfirmedOverlappingBookingSpecTests.cs). Solo otra Confirmed del mismo recurso; intervalos semiabiertos, sin bloquear Pending ni franjas adyacentes. |
+
+## §§4–9 · Arquitectura, mensajería, API, frontal y pruebas
+
+| Requisito | Evidencia y control |
+| --- | --- |
+| §4 · Hexagonal | [Pruebas de dependencias](../tests/Bookings.Architecture.Tests/HexagonalDependenciesTests.cs) sobre seis proyectos. Domain y Contracts independientes; Application solo referencia Domain; Infrastructure implementa puertos; API compone; Worker solo referencia Contracts. [Migraciones](../src/Bookings.Infrastructure/Persistence/Migrations/) y [paridad EF](../tests/Bookings.Api.IntegrationTests/Persistence/BookingSchemaTests.cs). |
+| §5.1 · DDD | Inspección de [Booking](../src/Bookings.Domain/Entities/Booking.cs), BookingId, ResourceId, Customer, Email y DateRange. Sin setters públicos ni referencia de dominio al broker. Pruebas de [dominio](../tests/Bookings.Domain.Tests/). |
+| §5.2 · Specification | [Repositorio](../src/Bookings.Infrastructure/Persistence/Repositories/BookingRepository.cs): `AnyAsync(spec.ToExpression())`, sin cargar la colección. Listado por criterios GetBookingsQuery. Ejecutado en PostgreSQL, CA3 y CA9. |
+| §5.3 · CQRS | [Tres comandos, dos consultas y handlers](../src/Bookings.Application/Features/Bookings/) con MediatR. [Behaviors](../src/Bookings.Application/Behaviors/) de log y FluentValidation. [ConfirmBookingHandler](../tests/Bookings.Application.Tests/Features/ConfirmBookingHandlerTests.cs) con/sin conflicto y [ValidationBehavior](../tests/Bookings.Application.Tests/Behaviors/ValidationBehaviorTests.cs). Lecturas devuelven DTO. |
+| §5.4 · Repository/UoW | [Puertos](../src/Bookings.Application/Abstractions/Persistence/) sin IQueryable público. [UoW](../src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs): un commit, bloqueo por recurso y traducción de la exclusión específica. FOR UPDATE serializa un mismo ID. B4. |
+| §§6.1–2 · Eventos | [Eventos internos](../src/Bookings.Domain/Events/) despachados por UoW. [Handler de aplicación](../src/Bookings.Application/Features/Bookings/Events/BookingDomainEventHandler.cs) pasa los datos al puerto; [adaptador](../src/Bookings.Infrastructure/Messaging/BookingEventOutbox.cs) crea los [V1](../src/Bookings.Contracts/) sin dependencia Application → Contracts. Creación no se publica. Confirmación y cancelación con motivo observadas en RabbitMQ por [WAF](../tests/Bookings.Api.IntegrationTests/Http/BookingsHttpTests.cs). |
+| §§6.3–4 · Fiabilidad | [Outbox y publicación](../src/Bookings.Infrastructure/Messaging/), [topología](../src/Bookings.Messaging/BookingTopology.cs), [persistencia del Worker](../src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs). Confirmación del broker antes de marcar; ACK después de persistir. CA10–11 y DLQ. |
+| §7 · REST | [Controlador](../src/Bookings.Api/Controllers/BookingsController.cs) y [contrato](contract.md): POST 201 + Location, GET paginado y por ID, POST confirm y cancel. [ProblemDetails](../src/Bookings.Api/Errors/ApiProblems.cs) con code y errors; pruebas 400/404/409/422. [Correlación](../src/Bookings.Api/Middleware/CorrelationMiddleware.cs) hasta mensaje y log. [Health](../src/Bookings.Api/Health/), Swagger y CORS comprobados en arranque limpio. |
+| §8.1 · SPA | [TypeScript estricto](../web/tsconfig.json), [base configurable](../web/src/app/core/config/api-base.ts), [interceptor](../web/src/app/core/http/problem.interceptor.ts), cliente tipado y [vistas](../web/src/app/features/bookings/). Inspección de carga, errores, vacío y formularios; [regresión de componentes](../web/src/app/features/bookings/bookings.spec.ts). |
+| §§8.2–3 · Angular | [GenericTable](../web/src/app/shared/generic-table/) independiente del dominio, cabecera y filas proyectadas. [Pruebas propias](../web/src/app/shared/generic-table/generic-table.spec.ts) de vacío, carga, clic y Enter. Angular Router, HttpClient, RxJS, signals y Reactive Forms tipados. CA6–9. |
+| §9 · Testing obligatorio | Suites de dominio, aplicación, integración WebApplicationFactory y GenericTable anteriores. [BrokerObserver](../tests/Bookings.Api.IntegrationTests/Messaging/BrokerObserver.cs) lee mensajes del RabbitMQ real del proyecto Compose de pruebas; no se infiere publicación solo por Outbox. |
+
+## §10 · Criterios de aceptación
+
+Las referencias E2E corresponden al [recorrido funcional](../web/e2e/bookings-workflow.spec.ts) y WAF a las [pruebas HTTP](../tests/Bookings.Api.IntegrationTests/Http/BookingsHttpTests.cs). Todos los escenarios siguientes se verificaron localmente.
+
+| ID | Resultado observado | Evidencia |
+| --- | --- | --- |
+| CA1 | 201, Location, Pending y aparición en listado | E2E alta y [fixture](../web/e2e/bookings-fixture.ts) |
+| CA2 | 200 Confirmed, BookingConfirmedV1 publicado y notificación persistida | WAF, [Worker](../scripts/verify-messaging.mjs), vídeo 03:19 |
+| CA3 | 10:30–11:30 contra 10:00–11:00: 409 booking.overlap, Pending y sin Outbox de la perdedora | WAF y vídeo 02:18 |
+| CA4 | 11:00–12:00 se confirma después de 10:00–11:00 | WAF y E2E solape/adyacencia |
+| CA5 | Cancelar de nuevo: 422 booking.invalid_transition, permanece Cancelled | E2E y petición directa en vídeo |
+| CA6 | Inicio pasado o intervalo invertido: 400 con errores por campo; el formulario los asocia al input | WAF y E2E con reloj de navegador desfasado frente a la API real |
+| CA7 | Cabecera, filas, vacío, clic y Enter emiten el elemento y permiten navegar | GenericTable y E2E |
+| CA8 | Detalle muestra conflicto y conserva Pending | E2E y prueba de componente |
+| CA9 | Intersección por rango y recurso, dos órdenes, páginas y recarga con URL intacta | WAF, E2E y vídeo 01:38 |
+| CA10 | Confirmación 200 con el broker detenido; fila pendiente y entrega tras restaurar | [Ensayo](../scripts/verify-messaging.mjs) y vídeo 03:47 |
+| CA11 | Mismo EventId reinyectado y consumido de nuevo; una sola notificación | Mismo ensayo: comprueba log de duplicado y conteo SQL |
+| CA12 | Arranque sin artefactos locales, semillas futuras, reinicio y navegador real | Exportación aislada descrita arriba y [semilla](../src/Bookings.Infrastructure/Persistence/Seeders/BookingDemoSeeder.cs) |
+
+## §§11–13 · Entrega, bonus y evaluación
+
+| Bonus | Estado y evidencia |
+| --- | --- |
+| B1 · SignalR | Verificado. [Hub](../src/Bookings.Api/Realtime/), [cliente](../web/src/app/features/bookings/booking-updates.ts), [dos pestañas](../web/e2e/bookings-live.spec.ts), [pruebas de envío y origen](../tests/Bookings.Api.IntegrationTests/Realtime/) y [reconexión](../web/src/app/features/bookings/booking-updates.spec.ts). En un ensayo adicional con Chrome se detuvo y arrancó la API de la copia limpia: dos handshakes, un cierre de socket, una única navegación y cambio a Confirmed tras reconectar. |
+| B2 · Arquitectura | Verificado. NetArchTest y lista de referencias permitidas aplicada a ensamblados y ProjectReference, incluso sin uso. Véase §4. |
+| B3 · OpenTelemetry | Verificado. [Contexto AMQP](../src/Bookings.Messaging/BookingTracing.cs), [WAF hasta el broker](../tests/Bookings.Api.IntegrationTests/Messaging/OutboxTracingTests.cs), [Jaeger hasta el Worker](../scripts/e2e.mjs). |
+| B4 · Concurrencia | Verificado. [Tres pruebas](../tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs): barrera tras la consulta de solape, bloqueo de recurso y mismo ID. Dos IDs incompatibles: 200/409, una Confirmed con evento y una Pending sin evento. Vídeo 04:52. |
+| B5 · CI y E2E | Implementado. [GitHub Actions](../.github/workflows/ci.yml) con build, tests y navegador; [Playwright](../web/e2e/) ejecutado localmente. La ejecución alojada queda pendiente de publicación autorizada. |
+
+**§11.** [README](../README.md): variante Angular, comandos, semillas, estructura, dos diagramas Mermaid, topología, declaración de IA, límites y mejoras. [Cinco mini-ADR](../README.md#decisiones): validación, mediador, solape, Outbox y tabla. [Compose](../docker-compose.yml) incluye consola, API, Worker, web y Jaeger. Historial incremental consultable con `git log --oneline`. No hay acceso remoto del evaluador en esta entrega local.
+
+**Comprobaciones complementarias.** Con un UUID inexistente, detalle, confirmación y cancelación devolvieron 404 con `booking.not_found`. Revisión independiente de backend y Angular: se corrigieron la política de origen del hub, la revisión de referencias no usadas y el refresco de enlaces con UUID compacto. Ambos bloques se revalidaron sin hallazgos bloqueantes. Las auditorías de NuGet y `npm audit --omit=dev` no informaron vulnerabilidades conocidas. En el árbol completo de npm permanecen 17 alertas moderadas y 1 alta de desarrollo; no se forzaron actualizaciones incompatibles.
+
+**§13.** El dominio y arquitectura (25 %) se contrastan en §§3–5 y B2; aplicación (20 %) en §§5.2–5.4 y B4; eventos (20 %) en §6 y B3; frontal (15 %) en §8 y B1; pruebas (10 %) en §9 y B5; documentación y experiencia de desarrollo (10 %) en §§10–11. Son pesos de evaluación, no una autoevaluación de la nota.

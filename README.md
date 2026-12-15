@@ -4,9 +4,15 @@ Varias personas pueden solicitar el mismo recurso y horario. **Solo se confirma 
 
 [![Ver la demostración de la aplicación de reservas de Luckia](docs/demo/portada-video.png)](docs/demo/luckia-demo.mp4)
 
-**[Ver la demostración · 1:35 (MP4, 2,1 MB)](docs/demo/luckia-demo.mp4)**
+**[Ver la demostración · 6:20 · MP4 1080p · 9,5 MB](docs/demo/luckia-demo.mp4)** · [Matriz de cumplimiento y evidencias](docs/cumplimiento.md)
 
-00:04 Reservas y solapes · 00:31 Cancelación · 00:42 Nueva reserva · 01:05 Arquitectura y eventos · 01:19 Pruebas
+| Tiempo | Recorrido | Tiempo | Verificación técnica |
+| --- | --- | --- | --- |
+| 00:06 | Arquitectura y estructura | 03:19 | PostgreSQL y RabbitMQ Management |
+| 00:28 | Alta, validación, confirmación, cancelación y 422 | 03:47 | Caída del broker, recuperación y reentrega |
+| 01:38 | Filtros, orden, paginación y teclado | 04:31 | Traza completa en Jaeger |
+| 02:18 | Solape y adyacencia | 04:52 | Dos confirmaciones simultáneas |
+| 02:45 | SignalR en dos ventanas | 05:11 | Tests, definición de CI y Playwright |
 
 La grabación usa datos ficticios y muestra las horas en UTC. Incluye explicaciones en pantalla, sin audio. Si el visor no reproduce el MP4, descarga el archivo y ábrelo localmente.
 
@@ -28,8 +34,9 @@ El primer comando crea las claves locales en `.env` si ese archivo no existe. No
 | Aplicación | [Reservas](http://localhost:4200/bookings) |
 | API | [Swagger](http://localhost:5080/swagger) · [health](http://localhost:5080/health) |
 | RabbitMQ | [Consola de administración](http://localhost:15672). Usuario local `bookings`; contraseña generada en `RABBITMQ_PASSWORD`. |
+| Jaeger | [Trazas](http://localhost:16686). Almacenamiento en memoria. |
 
-Si un puerto está ocupado, ajusta `WEB_PORT`, `API_PORT`, `DB_PORT`, `AMQP_PORT` o `MANAGEMENT_PORT` en `.env`. Usa `docker compose ps` para ver el estado. `docker compose stop` detiene los servicios sin borrar datos y `docker compose up -d` los vuelve a levantar.
+Si hay conflictos, ajusta `WEB_PORT`, `API_PORT`, `DB_PORT`, `AMQP_PORT`, `MANAGEMENT_PORT` o `JAEGER_PORT` en `.env`. Consulta `docker compose ps`. Para detener y reanudar sin borrar los volúmenes usa `docker compose stop` y `docker compose up -d`.
 
 ## Recorrido
 
@@ -47,18 +54,21 @@ En la primera inicialización de la base de datos aparecen tres reservas sintét
 
 La semilla tiene identificadores fijos: reiniciar los contenedores no duplica ni devuelve los ejemplos a su estado inicial. Tampoco genera notificaciones por la reserva ya confirmada en la semilla.
 
+**Prueba en dos ventanas.** Abre el listado en una y una reserva pendiente en la otra. Confirma la reserva sin solapes: la fila cambia sin recargar. Abre el mismo detalle en ambas y cancela desde la segunda. SignalR envía solo el ID tras el commit. Las vistas consultan de nuevo la API al recibir el aviso o al reconectar. La notificación en vivo es de mejor esfuerzo, independiente de la entrega durable de RabbitMQ.
+
 ## Arquitectura
 
 La API sigue una **arquitectura hexagonal**: HTTP es el adaptador de entrada y Application define los puertos que implementa Infrastructure para persistencia y mensajería. El [contrato HTTP y de eventos](docs/contract.md) describe las cinco operaciones, los errores y el formato de fechas.
 
 - **DDD.** El agregado `Booking` decide si una reserva puede cambiar de estado. La regla de solape permite que una reserva termine justo cuando empieza otra. El dominio no necesita conocer PostgreSQL ni RabbitMQ.
-- **CQRS.** [ConfirmBookingHandler](src/Bookings.Application/Features/Bookings/ConfirmBooking/ConfirmBookingHandler.cs) carga el agregado y coordina la escritura. [GetBookingsHandler](src/Bookings.Application/Features/Bookings/GetBookings/GetBookingsHandler.cs) devuelve el listado paginado sin reconstruir agregados. Ambos usan la misma base de datos.
+- **CQRS.** [ConfirmBookingHandler](src/Bookings.Application/Features/Bookings/ConfirmBooking/ConfirmBookingHandler.cs) carga el agregado y coordina la escritura. [GetBookingsHandler](src/Bookings.Application/Features/Bookings/GetBookings/GetBookingsHandler.cs) usa un lector sin seguimiento que pagina en SQL y convierte el resultado a DTO. Ambos usan la misma base de datos.
 
 Las flechas continuas representan referencias directas entre proyectos `.NET`; las discontinuas, comunicación en ejecución.
 
 ```mermaid
 flowchart LR
   Web["Angular"] -. HTTP .-> Api["API .NET 8"]
+  Api -. SignalR .-> Web
   Api --> Infra["Infrastructure"]
   Infra --> App["Application"]
   App --> Domain["Domain"]
@@ -68,6 +78,8 @@ flowchart LR
   Infra -. Publicación .-> Broker[RabbitMQ]
   Broker -. Entrega .-> Worker
   Worker -. Npgsql .-> DB
+  Api -. OTLP .-> Jaeger["Jaeger"]
+  Worker -. OTLP .-> Jaeger
 ```
 
 | Dónde | Responsabilidad |
@@ -80,7 +92,7 @@ flowchart LR
 | `web/src/app` | Angular standalone con TypeScript estricto. `features/bookings` reúne vistas, modelos y cliente; `core` configura HTTP y normaliza errores; `shared/generic-table` no conoce el dominio. |
 | `tests/` y `scripts/` | Suites de .NET y automatización del arranque y las pruebas. Las pruebas de Angular viven junto a su código en `web/`. |
 
-El publicador y el Worker comparten el archivo de topología de `src/Bookings.Messaging` mediante un enlace de compilación, sin añadir otra referencia de proyecto. El historial de migraciones y los namespaces que EF usa para `Booking`, `BookingsDbContext` y `OutboxMessage` se conservaron al reorganizar los archivos.
+Los adaptadores comparten archivos de topología e instrumentación de `src/Bookings.Messaging` mediante enlaces de compilación, sin añadir referencias entre proyectos.
 
 ## Mensajería
 
@@ -106,16 +118,17 @@ sequenceDiagram
   App->>Infra: SaveChangesAsync
   Infra->>App: Despachar evento de dominio
   App->>Infra: Pasar los datos al puerto de Outbox
-  Infra->>DB: Commit conjunto de reserva y Outbox
+  Infra->>DB: Commit conjunto de reserva y Outbox con contexto W3C
   App-->>API: DTO Confirmed
+  API--)Client: SignalR BookingChanged(id) a las vistas conectadas
   API-->>Client: 200 Confirmed
   Publisher->>DB: Leer pendientes
-  Publisher->>MQ: Publicar mensaje persistente
+  Publisher->>MQ: Mensaje persistente + cabeceras de traza
   par Confirmación al publicador
     MQ-->>Publisher: Publisher confirm
     Publisher->>DB: Marcar procesado
   and Entrega al consumidor
-    MQ->>Worker: Entregar evento
+    MQ->>Worker: Entregar evento y contexto
     Worker->>DB: Insertar si EventId no existe
     Worker-->>MQ: ACK
   end
@@ -136,23 +149,30 @@ docker compose logs --tail 30 worker
 docker compose exec postgres psql -U bookings -c "SELECT event_id, kind, correlation_id FROM notifications.messages"
 ```
 
+**OpenTelemetry.** Tras confirmar o cancelar, abre [Jaeger](http://localhost:16686), selecciona `bookings-api` y pulsa **Find Traces**. Abre el POST correspondiente y comprueba la cadena HTTP → `bookings.events publish` → `bookings.notifications process` en `bookings-worker`. La exportación puede tardar unos segundos. La Outbox conserva el contexto W3C; el mensaje lo continúa en cabeceras AMQP sin modificar el JSON V1. El mismo Trace ID enlaza ambos procesos. Compose exporta por OTLP gRPC al puerto interno 4317 de [Jaeger](https://www.jaegertracing.io/docs/2.23/getting-started/).
+
 ## Pruebas
 
-Última ejecución: **35 pruebas superadas**. Las 22 de .NET se reparten entre dominio (11), aplicación (5) e integración (6). Las 13 de Angular se ejecutan en Chrome. La prueba de [confirmaciones concurrentes](tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs) comprueba que, ante dos solicitudes incompatibles, una obtiene `200` y la otra `409`.
+**58 pruebas superadas:** 37 de .NET (11 dominio, 5 aplicación, 6 arquitectura, 15 integración), 17 de Angular y 4 de Playwright. Además se comprobaron las trazas y la recuperación ante fallos. [NetArchTest](tests/Bookings.Architecture.Tests/HexagonalDependenciesTests.cs) comprueba dependencias compiladas; la suite revisa también las referencias declaradas. La prueba de [concurrencia](tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs) sincroniza dos confirmaciones: una obtiene `200` y genera un evento; la otra recibe `409` y sigue pendiente sin eventos.
 
-Para repetirlas en el host necesitas el SDK **.NET 8**, Node.js 24, Chrome y Docker. Ejecuta primero `node scripts/init.mjs` desde la raíz. La comprobación de resiliencia es adicional a esas 35 pruebas.
+Para repetirlas necesitas el SDK **.NET 8**, Node.js 24, Chrome y Docker. Ejecuta primero `node scripts/init.mjs` desde la raíz.
 
 ```sh
-dotnet build Bookings.sln
-node scripts/test.mjs
+dotnet build Bookings.sln -c Release
+node scripts/test.mjs -c Release --no-build
 npm --prefix web ci
 npm --prefix web run build
 npm --prefix web test
+cd web
+npx playwright install chromium
+cd ..
+node scripts/e2e.mjs
 node scripts/verify-messaging.mjs
 ```
 
 - **.NET.** `scripts/test.mjs` ejecuta `dotnet test Bookings.sln` con PostgreSQL y RabbitMQ reales en el proyecto Compose `luckia-tests` (55433, 55673, 15673). Incluye reglas de dominio con reloj controlado, validación de aplicación, HTTP y concurrencia. La prueba con `WebApplicationFactory` observa la publicación en el broker, no solo la fila de Outbox. Sin Docker puedes ejecutar `dotnet test tests/Bookings.Domain.Tests` y `dotnet test tests/Bookings.Application.Tests`.
-- **Angular.** Karma y TestBed usan ChromeHeadless sin watch. Define `CHROME_BIN` si Chrome no está en su ubicación habitual. Las pruebas cubren la tabla y sus interacciones, el formulario, los filtros y las acciones del detalle.
+- **Angular.** Karma y TestBed usan ChromeHeadless sin watch. Define `CHROME_BIN` si Chrome no está en su ubicación habitual.
+- **Playwright y trazas.** `scripts/e2e.mjs` crea o reutiliza `luckia-e2e` (4210, 5090, 55435, 55675, 15675, 16687), espera la API, ejecuta el navegador, verifica en Jaeger los spans y sus padres y detiene esa pila. Si ya tienes Chrome, puedes omitir la instalación de Chromium definiendo `E2E_CHANNEL=chrome`. El [workflow](.github/workflows/ci.yml) instala Chromium con las dependencias de Linux y ejecuta las suites en push, pull request o despacho manual. Validado localmente; no se ha ejecutado en GitHub.
 - **Resiliencia.** `scripts/verify-messaging.mjs` usa el proyecto aislado `luckia-resilience` (5082, 55434, 55674, 15674). Detiene su propio broker, confirma una reserva con `200`, comprueba que el evento queda pendiente en Outbox y verifica la notificación tras restaurarlo. Reenvía el mismo evento y comprueba que solo queda una fila. También ensaya mensajes inválidos y reintentos agotados al detener su PostgreSQL. No ejecutes dos copias en paralelo.
 
 Para parar solo estos entornos sin perder sus datos: `docker compose -p luckia-tests stop` y `docker compose -p luckia-resilience stop`.
@@ -167,7 +187,7 @@ Para parar solo estos entornos sin perder sus datos: `docker compose -p luckia-t
 
 ### 2. Mediador para operaciones locales
 
-**Contexto.** Cinco operaciones necesitan despacho y comportamientos transversales. **Decisión.** MediatR 12, un handler por operación y behaviors para validación y registro. **Alternativas.** Dispatcher propio o mediador generado. **Consecuencia.** Una dependencia y un nivel de indirección, a cambio de reutilizar el pipeline sin mantener uno propio. No hay bus distribuido para los comandos locales.
+**Contexto.** Cinco operaciones comparten validación y registro. **Decisión.** MediatR 12.5.0 (Apache-2.0 según su paquete), un handler por operación y behaviors comunes. **Alternativas.** Dispatcher propio o mediador generado. **Consecuencia.** Se acepta una llamada indirecta para no mantener un pipeline propio. No se presupone una mejora de rendimiento ni se usa un bus distribuido para comandos locales.
 
 ### 3. Solape y concurrencia
 
@@ -185,8 +205,8 @@ Para parar solo estos entornos sin perder sus datos: `docker compose -p luckia-t
 
 El entorno es local y usa datos ficticios. No incluye autenticación ni envío real de correo. Está pensado para una instancia de API/publicador y un Worker, sin garantía de orden global de los eventos. El stack conserva sus volúmenes y no elimina mensajes procesados automáticamente.
 
-Se usó OpenAI Codex para analizar el enunciado, preparar la implementación y la interfaz, redactar documentación y apoyar las pruebas y la revisión de código. La evidencia de funcionamiento proviene de las pruebas ejecutadas y de la aplicación real.
+Se usó OpenAI Codex para analizar el enunciado, implementar, revisar código, documentar y automatizar las pruebas y la grabación con Playwright y FFmpeg. El vídeo combina capturas de la aplicación con diagramas y extractos de resultados locales; no representa una ejecución alojada de CI.
 
 ## Qué haría con más tiempo
 
-Añadiría el recorrido de navegador a CI, métricas de antigüedad de Outbox y alertas de DLQ. Antes de desplegar o escalar, separaría permisos por servicio, definiría retención de datos y probaría el reenvío y la coordinación entre publicadores.
+Mediría la antigüedad de la Outbox y activaría alertas de DLQ. Antes de escalar, separaría permisos por servicio, definiría retención y probaría la coordinación entre publicadores y la distribución de SignalR entre instancias.
