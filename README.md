@@ -266,47 +266,134 @@ Una nueva ejecución automática sustituye a la anterior del mismo evento y rama
 ## Decisiones
 
 <details>
-<summary><strong>1. Validación · ¿Qué comprueba cada capa?</strong></summary>
+<summary><strong>01. ¿Dónde deben vivir las validaciones?</strong></summary>
 
-**Contexto.** Un cliente puede omitir el formulario. **Decisión.** Angular da respuesta inmediata, HTTP exige fechas con zona y FluentValidation informa por campo. Los objetos de valor y el agregado protegen las invariantes. Las excepciones tipadas permiten traducir los errores a `ProblemDetails` en un solo lugar.
+**El problema**
 
-**Alternativas.** Validar solo en el controlador o propagar `Result` en cada firma. **Consecuencia.** Algunas reglas se repiten, pero el dominio no depende de HTTP. [Prueba del pipeline](tests/Bookings.Application.Tests/Behaviors/ValidationBehaviorTests.cs).
+Si alguien reserva de 11:00 a 10:00, quiero que vea el error al instante. También tengo que rechazar ese horario si la petición llega directamente a la API.
 
-</details>
+**¿Qué decidí?**
 
-<details>
-<summary><strong>2. Mediador · ¿Por qué MediatR?</strong></summary>
+Separé el aviso al usuario de las reglas que debe cumplir cualquier reserva.
 
-**Contexto.** Cinco operaciones comparten registro y validación. **Decisión.** MediatR 12.5.0 (Apache-2.0 según el paquete) permite [registrar ambos behaviors](src/Bookings.Application/DependencyInjection.cs) sin construir un despachador.
+| Dónde | Qué compruebo |
+| --- | --- |
+| [Formulario Angular](web/src/app/features/bookings/form/booking-form.validators.ts) | Que el fin sea posterior al inicio, antes de enviar. |
+| [Entrada HTTP](src/Bookings.Api/Serialization/OffsetDateJsonConverter.cs) | Que las fechas incluyan `Z` o un desfase horario. |
+| [Comando de creación](src/Bookings.Application/Features/Bookings/CreateBooking/CreateBookingValidator.cs) | Con FluentValidation, valido recurso, nombre, correo, inicio futuro e intervalo. Devuelvo los errores por campo. |
+| Dominio | [DateRange](src/Bookings.Domain/ValueObjects/DateRange.cs) rechaza intervalos vacíos o invertidos y [Booking](src/Bookings.Domain/Entities/Booking.cs) impide crear reservas que ya hayan empezado. |
 
-**Alternativas.** Despacho propio o mediador generado. **Consecuencia.** Se acepta una llamada indirecta por simplicidad. No se presupone una mejora de rendimiento. El commit ya está centralizado y no requiere otro behavior.
+**¿Qué alternativas evalué?**
 
-</details>
+Validar solo en el controlador dejaba al dominio sin protección si creaba una reserva desde otro punto de entrada.
 
-<details>
-<summary><strong>3. Solapes · ¿Por qué protegerlos también en PostgreSQL?</strong></summary>
+**¿Qué coste tiene esta decisión?**
 
-**Contexto.** Dos filas distintas pueden superar la comprobación previa. **Decisión.** Intervalos semiabiertos `[inicio, fin)`, `FOR UPDATE` para un mismo ID, bloqueo por recurso al confirmar y [exclusión GiST](src/Bookings.Infrastructure/Persistence/Migrations/20261215171001_InitialBookings.cs) solo entre confirmadas.
+Repito la comparación y tengo que mantener el mismo criterio en las tres capas.
 
-**Alternativas.** Aislamiento serializable con reintentos o bloqueo global. Una versión por fila no cubre dos IDs. **Consecuencia.** Se necesita `btree_gist` y permiso para crearlo. Una colisión de hash solo añade espera. Solo la violación `23P01` de esta restricción se traduce a `409`.
+**¿Cómo lo comprobé?**
 
-</details>
-
-<details>
-<summary><strong>4. Outbox · ¿Por qué deduplicar por evento?</strong></summary>
-
-**Contexto.** Tras publicar, la API podría caer antes de registrar la confirmación del broker. **Decisión.** Guardar reserva y Outbox juntas y deduplicar por `EventId` en [el destino](src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs).
-
-**Alternativas.** Publicar directamente o incorporar una biblioteca de Outbox. **Consecuencia.** La notificación es eventual y puede repetirse la entrega, no la fila. Deduplicar por reserva descartaría su cancelación legítima.
+Con [Playwright](web/e2e/bookings-workflow.spec.ts) verifiqué el aviso local y los errores del `400` real. También [probé los límites del intervalo](tests/Bookings.Domain.Tests/ValueObjects/DateRangeTests.cs) sin pasar por la API.
 
 </details>
 
 <details>
-<summary><strong>5. Frontend · ¿Por qué Angular y una tabla genérica?</strong></summary>
+<summary><strong>02. ¿Por qué elegí MediatR para coordinar los casos de uso?</strong></summary>
 
-**Contexto.** La variante estaba abierta. **Decisión.** Elegí Angular standalone por familiaridad con sus formularios tipados y la proyección de plantillas. [GenericTable](web/src/app/shared/generic-table/) recibe cabecera, filas y clave. Emite el elemento por clic o Enter; la vista decide la navegación.
+**El problema**
 
-**Alternativas.** React o una tabla específica de reservas. **Consecuencia.** Hay más marcado y pruebas propias, pero la tabla no depende del dominio ni del router. Signals y RxJS bastan para el estado de las vistas.
+Quería medir cuánto tarda cada una de las cinco operaciones y validar las peticiones sin repetir ese código al crear, confirmar o consultar una reserva.
+
+**¿Qué decidí?**
+
+Elegí [MediatR 12.5.0](src/Bookings.Application/Bookings.Application.csproj) porque me permite [registrar una sola vez](src/Bookings.Application/DependencyInjection.cs) cómo medir la duración (`LoggingBehavior`) y cuándo validar (`ValidationBehavior`). Esa versión del paquete declara la licencia Apache-2.0.
+
+**¿Qué alternativas evalué?**
+
+Podía escribir mi propio despachador o usar un mediador que generase código al compilar. Prioricé la sencillez de la integración, no una ventaja de rendimiento que no he medido.
+
+**¿Qué coste tiene esta decisión?**
+
+Pierdo la llamada directa. Para saber qué ocurre al confirmar una reserva tengo que seguir el comando desde `Send` hasta su handler y revisar qué pasos se ejecutan antes.
+
+**¿Cómo lo comprobé?**
+
+En las [pruebas de ValidationBehavior](tests/Bookings.Application.Tests/Behaviors/ValidationBehaviorTests.cs) comprobé que un comando inválido detiene la ejecución y que uno válido devuelve el resultado del siguiente paso.
+
+</details>
+
+<details>
+<summary><strong>03. ¿Cómo evito una doble reserva bajo concurrencia?</strong></summary>
+
+**El problema**
+
+Dos equipos quieren `Room-A` de 10:00 a 11:00 y de 10:30 a 11:30. Si confirman a la vez, ambos pueden consultar la disponibilidad antes de que el otro guarde su reserva.
+
+**¿Qué decidí?**
+
+Modelé los [intervalos](src/Bookings.Domain/ValueObjects/DateRange.cs) como `[inicio, fin)`: a las 11:00 la primera reserva ya no ocupa la sala. Para confirmar, [serializo la escritura por recurso](src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs) y dejo que una [restricción de exclusión GiST](src/Bookings.Infrastructure/Persistence/Migrations/20261215171001_InitialBookings.cs) impida solapes entre reservas confirmadas.
+
+**¿Qué alternativas evalué?**
+
+Consideré el aislamiento serializable con reintentos. Un bloqueo global también funcionaría, pero haría esperar a quienes reservan otras salas.
+
+**¿Qué coste tiene esta decisión?**
+
+Necesito la extensión `btree_gist` de PostgreSQL. Si dos equipos confirman la misma sala, uno puede tener que esperar al otro incluso si sus horarios no coinciden.
+
+**¿Cómo lo comprobé?**
+
+En la [prueba concurrente](tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs) forcé a ambas peticiones a superar la consulta previa. La que recibió `200` quedó confirmada y generó un evento en la Outbox. La otra recibió `409` y siguió pendiente.
+
+</details>
+
+<details>
+<summary><strong>04. ¿Qué sucede si RabbitMQ deja de estar disponible?</strong></summary>
+
+**El problema**
+
+Si guardo la confirmación y después falla el envío a RabbitMQ, la sala queda reservada, pero ¿cómo sé qué aviso falta por enviar?
+
+**¿Qué decidí?**
+
+Guardo la reserva y el evento en [una misma transacción](src/Bookings.Infrastructure/Persistence/Services/BookingUnitOfWork.cs). El [publicador de la API](src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs) reintenta el envío y solo marca el evento como procesado cuando RabbitMQ confirma la publicación.
+
+**¿Qué alternativas evalué?**
+
+Publicar directamente no resolvía qué hacer si fallaba el envío. También consideré una biblioteca de Outbox. Opté por gestionar los pendientes con el mismo EF Core que ya usaba para las reservas.
+
+**¿Qué coste tiene esta decisión?**
+
+El mensaje puede retrasarse o entregarse varias veces. En el [Worker](src/Bookings.Notifications.Worker/Persistence/NotificationStore.cs) guardo una sola notificación por `EventId`. Si usara el ID de la reserva, descartaría el aviso de una cancelación posterior.
+
+**¿Cómo lo comprobé?**
+
+En el [ensayo de recuperación](scripts/verify-messaging.mjs) detuve RabbitMQ y confirmé una reserva. La API respondió `200` y quedó un evento pendiente. Tras recuperar el servicio y reenviar el mismo evento, comprobé que solo había una notificación.
+
+</details>
+
+<details>
+<summary><strong>05. ¿Por qué elegí Angular y una tabla reutilizable?</strong></summary>
+
+**El problema**
+
+Quería abrir el detalle con un clic o con Enter sin que la tabla tuviera que conocer las rutas de la aplicación.
+
+**¿Qué decidí?**
+
+Elegí Angular con componentes standalone por sus formularios tipados y la posibilidad de proyectar plantillas. El [listado](web/src/app/features/bookings/list/booking-list.html) define la cabecera, las filas y su clave. Cuando [GenericTable](web/src/app/shared/generic-table/generic-table.html) emite la reserva seleccionada, el [listado abre el detalle](web/src/app/features/bookings/list/booking-list.ts).
+
+**¿Qué alternativas evalué?**
+
+También consideré React. En Angular, una tabla exclusiva para reservas habría requerido menos código, pero habría ligado el manejo del teclado a una vista concreta.
+
+**¿Qué coste tiene esta decisión?**
+
+Cada vista que use la tabla tendrá que aportar sus plantillas y la clave de fila. Para un único listado, ese trabajo adicional se nota.
+
+**¿Cómo lo comprobé?**
+
+En las [pruebas del componente](web/src/app/shared/generic-table/generic-table.spec.ts) verifiqué que el clic y Enter emiten el objeto original de la fila y que la tabla distingue entre «Cargando» y «Sin coincidencias».
 
 </details>
 
