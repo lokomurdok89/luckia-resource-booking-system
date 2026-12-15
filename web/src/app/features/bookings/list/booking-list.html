@@ -55,6 +55,15 @@
 
 <section class="panel result-panel" aria-labelledby="results-title">
   <h2 #resultsHeading id="results-title" class="results-title" tabindex="-1">Resultados</h2>
+  <div id="results-refresh-status" role="status">
+    @if (background.stale()) {
+      <p class="help">No se pudieron actualizar los resultados. Se muestran los últimos datos disponibles.</p>
+    }
+  </div>
+  @if (background.stale()) {
+    <button type="button" class="refresh-retry" aria-describedby="results-refresh-status"
+      [attr.aria-disabled]="background.pending() || null" (click)="retryBackground()">Reintentar actualización</button>
+  }
   @let result = state();
   @if (result.kind === 'error') {
     <p class="problem" role="alert">{{ problemMessage(result.problem) }}</p>

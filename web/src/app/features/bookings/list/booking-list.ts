@@ -3,10 +3,11 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, Injector, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { catchError, EMPTY, map, merge, of, startWith, Subject, switchMap, tap } from 'rxjs';
+import { catchError, map, merge, of, startWith, Subject, switchMap, tap } from 'rxjs';
 import { ApiProblem } from '../../../core/http/api-problem';
 import { GenericTable } from '../../../shared/generic-table/generic-table';
 import { TableRow } from '../../../shared/generic-table/table-row';
+import { BackgroundBookingRefresh } from '../background-booking-refresh';
 import { bookingProblemMessage } from '../booking-problem-message';
 import { statusLabel } from '../booking-status-label';
 import { BookingUpdates } from '../booking-updates';
@@ -45,9 +46,10 @@ export class BookingList {
   private readonly injector = inject(Injector);
   private readonly resultsHeading = viewChild<ElementRef<HTMLElement>>('resultsHeading');
   private readonly updates = inject(BookingUpdates);
-  private readonly reload = new Subject<void>();
+  private readonly reload = new Subject<'foreground' | 'background'>();
 
   protected readonly state = signal<ListState>({ kind: 'loading' });
+  protected readonly background = new BackgroundBookingRefresh();
   protected readonly filterProblem = signal('');
   protected readonly form = inject(FormBuilder).nonNullable.group(DEFAULT_FILTERS);
   protected readonly labels = statusLabel;
@@ -69,22 +71,23 @@ export class BookingList {
         });
       }),
       switchMap(filters => merge(
-        this.reload.pipe(map(() => 'foreground' as const)),
+        this.reload,
         this.updates.changes$.pipe(map(() => 'background' as const))
       ).pipe(
         startWith('foreground' as const),
         switchMap(mode => {
-          const request = this.api.list(filters).pipe(
-            map((page): ListState => ({ kind: 'loaded', page })),
-            catchError((problem: ApiProblem) => (mode === 'background' && this.state().kind !== 'loading')
-              ? EMPTY
-              : of<ListState>({ kind: 'error', problem }))
-          );
-          return mode === 'foreground'
-            ? request.pipe(startWith<ListState>({ kind: 'loading' }))
-            : request.pipe(tap(() => preserveResultFocus(
+          if (mode === 'foreground') this.background.clear();
+          const request = this.api.list(filters);
+          const read = mode === 'background' && this.state().kind === 'loaded'
+            ? this.background.read(request, () => preserveResultFocus(
               this.host.nativeElement, this.resultsHeading()?.nativeElement, this.injector
-            )));
+            ))
+            : request;
+          const result = read.pipe(
+            map((page): ListState => ({ kind: 'loaded', page })),
+            catchError((problem: ApiProblem) => of<ListState>({ kind: 'error', problem }))
+          );
+          return mode === 'foreground' ? result.pipe(startWith<ListState>({ kind: 'loading' })) : result;
         })
       )),
       takeUntilDestroyed()
@@ -126,7 +129,11 @@ export class BookingList {
   }
 
   protected retry(): void {
-    this.reload.next();
+    this.reload.next('foreground');
+  }
+
+  protected retryBackground(): void {
+    if (!this.background.pending()) this.reload.next('background');
   }
 
   protected open(booking: Booking): void {

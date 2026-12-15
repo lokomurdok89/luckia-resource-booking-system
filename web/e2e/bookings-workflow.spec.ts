@@ -20,18 +20,26 @@ test('validates locally and shows errors from the real API before creating a pen
   await expect(page.locator('#start-error')).toContainText('futuro');
   await expect(page.locator('#end-error')).toContainText('posterior');
 
-  // Diverge the UI clock, not the HTTP response: only the server sees the start as past.
+  // Only the server sees the start as past. Make the outgoing end invalid after client validation
+  // to exercise the server's end error too; route.continue sends the request to the real API.
   await page.clock.setFixedTime(new Date(Date.now() - 172_800_000));
   await fillForm(page, { ...invalid, end: utcAt(past, 60) });
+  await page.route('**/api/bookings', route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const data: CreateBooking = route.request().postDataJSON();
+    return route.continue({ postData: { ...data, end: invalid.end } });
+  }, { times: 1 });
   const rejected = page.waitForResponse(response => response.url().endsWith(bookingsUrl) &&
     response.request().method() === 'POST');
   await submit.click();
   const rejectedResponse = await rejected;
   expect(rejectedResponse.status()).toBe(400);
   const { errors } = await rejectedResponse.json();
-  expect(errors.start).toEqual(expect.any(Array));
+  expect(errors).toMatchObject({ start: expect.any(Array), end: expect.any(Array) });
   await expect(page.locator('#start-error')).toContainText(errors.start[0]);
+  await expect(page.locator('#end-error')).toContainText(errors.end[0]);
   await expect(page.getByLabel('Inicio', { exact: true })).toHaveAttribute('aria-describedby', /start-error/);
+  await expect(page.getByLabel('Fin', { exact: true })).toHaveAttribute('aria-describedby', /end-error/);
 
   await fillForm(page, input);
   const created = page.waitForResponse(response => response.url().endsWith(bookingsUrl) &&
@@ -117,7 +125,8 @@ test('intersects ranges, sorts and paginates without losing URL filters on reloa
   const rows = page.locator('tbody tr');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Tercero');
-  await expect(page.getByRole('status')).toContainText('Página 1 · 3 reservas');
+  await expect(page.getByRole('navigation', { name: 'Paginación de reservas' }).getByRole('status'))
+    .toContainText('Página 1 · 3 reservas');
 
   const next = page.getByRole('button', { name: 'Siguiente' });
   await next.focus();

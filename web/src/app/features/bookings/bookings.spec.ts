@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject } from 'rxjs';
@@ -235,6 +235,44 @@ describe('Angular bookings routes and HTTP', () => {
     otherRead.flush({ ...sample, id: otherId, resourceId: 'Room-B' });
   });
 
+  it('keeps list rows after a bounded refresh failure and lets the user recover without duplicate reads', async () => {
+    const harness = await RouterTestingHarness.create('/bookings?resourceId=Room-A');
+    const query = () => http.expectOne(req => req.url === api && req.params.get('resourceId') === 'Room-A');
+    const page = { items: [sample], page: 1, pageSize: 10, totalCount: 1 };
+    query().flush(page);
+    harness.detectChanges();
+    const view = harness.routeNativeElement!;
+    const row = view.querySelector('tbody tr');
+
+    fakeAsync(() => {
+      changes.next(sample.id);
+      query().flush(null, { status: 503, statusText: 'Unavailable' });
+      expect(view.querySelector('#results-refresh-status')?.textContent?.trim()).toBe('');
+      tick(750);
+      query().flush(null, { status: 503, statusText: 'Unavailable' });
+      tick(3_000);
+      http.expectNone(req => req.url === api);
+      harness.detectChanges();
+    })();
+
+    expect(view.querySelector('#results-refresh-status')?.textContent).toContain('últimos datos disponibles');
+    expect(view.querySelector('tbody tr')).toBe(row);
+    const retry = view.querySelector<HTMLButtonElement>('.refresh-retry')!;
+    retry.focus();
+    retry.click();
+    retry.click();
+    const refresh = query();
+    harness.detectChanges();
+    expect(retry.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(retry);
+    http.expectNone(req => req.url === api);
+    refresh.flush({ ...page, items: [{ ...sample, status: 'Confirmed' }] });
+    harness.detectChanges();
+    expect(view.querySelector('.refresh-retry')).toBeNull();
+    expect(view.querySelector('#results-refresh-status')?.textContent?.trim()).toBe('');
+    expect(row?.querySelector('[data-status]')?.textContent).toContain('Confirmada');
+  });
+
   it('reconciles after an in-flight action without resetting its error or the reason draft', async () => {
     const harness = await RouterTestingHarness.create('/bookings/' + sample.id);
     const url = api + '/' + sample.id;
@@ -256,8 +294,20 @@ describe('Angular bookings routes and HTTP', () => {
     http.expectOne({ url: url + '/confirm', method: 'POST' }).flush({
       code: 'booking.overlap'
     }, { status: 409, statusText: 'Conflict' });
-    http.expectOne({ url, method: 'GET' }).flush(sample);
+    http.expectOne({ url, method: 'GET' }).flush(null, { status: 404, statusText: 'Not Found' });
     harness.detectChanges();
+    expect(view.querySelector('#detail-refresh-status')?.textContent).toContain('últimos datos disponibles');
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('coincide con este horario');
+    expect(view.querySelector('[data-status]')?.textContent).toContain('Pendiente');
+
+    view.querySelector<HTMLButtonElement>('.refresh-retry')!.click();
+    const manualRead = http.expectOne({ url, method: 'GET' });
+    changes.next(sample.id);
+    expect(manualRead.cancelled).toBeTrue();
+    http.expectOne({ url, method: 'GET' }).flush(sample);
+    http.expectNone({ url: url + '/confirm', method: 'POST' });
+    harness.detectChanges();
+    expect(view.querySelector('#detail-refresh-status')?.textContent?.trim()).toBe('');
     expect(view.querySelector('[role="alert"]')?.textContent).toContain('coincide con este horario');
     expect(view.querySelector<HTMLInputElement>('#cancellation-reason')?.value).toBe('Borrador');
     expect(view.querySelector('[data-status]')?.textContent).toContain('Pendiente');

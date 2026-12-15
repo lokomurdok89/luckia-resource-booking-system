@@ -20,6 +20,16 @@
       <h2 id="booking-title">{{ booking.resourceId }}</h2>
       <span class="status" [attr.data-status]="booking.status">{{ labels[booking.status] }}</span>
     </div>
+    <div id="detail-refresh-status" role="status">
+      @if (background.stale()) {
+        <p class="help">No se pudo actualizar la reserva. Se muestran los últimos datos disponibles.</p>
+      }
+    </div>
+    @if (background.stale()) {
+      <button type="button" class="refresh-retry" aria-describedby="detail-refresh-status"
+        [attr.aria-disabled]="(background.pending() || sending()) || null"
+        (click)="retryBackground()">Reintentar actualización</button>
+    }
     <dl class="fields details">
       <div><dt>Cliente</dt><dd>{{ booking.customer.name }}</dd></div>
       <div><dt>Correo electrónico</dt><dd>{{ booking.customer.email }}</dd></div>

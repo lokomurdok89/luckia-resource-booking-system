@@ -175,7 +175,7 @@ button.primary:active:not(:disabled), .button.primary:active {
 button.danger { color: var(--danger); border-color: var(--danger); }
 button.danger:hover:not(:disabled) { background: var(--danger-wash); }
 
-button:disabled, input:disabled, select:disabled, input:read-only {
+button:disabled, button.refresh-retry[aria-disabled="true"], input:disabled, select:disabled, input:read-only {
   background: var(--wash);
   color: var(--muted);
   border-color: var(--line);
@@ -270,7 +270,8 @@ legend { padding: 0; margin-block-end: .45rem; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; overflow-wrap: anywhere; }
 .detail-panel .page-heading { align-items: center; overflow-wrap: anywhere; }
-.detail-panel [role="status"] { margin-block-start: .85rem; }
+.detail-panel [role="status"]:not(:empty) { margin-block-start: .85rem; }
+.refresh-retry { margin-block-end: .75rem; }
 
 .field-error {
   margin-block-start: .25rem;
