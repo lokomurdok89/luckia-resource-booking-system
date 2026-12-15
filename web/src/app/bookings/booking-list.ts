@@ -90,7 +90,8 @@ export class BookingList {
     this.apply();
   }
 
-  protected changePage(page: number): void {
+  protected changePage(page: number, resultsHeading: HTMLElement): void {
+    resultsHeading.focus();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { page: page === 1 ? null : page },

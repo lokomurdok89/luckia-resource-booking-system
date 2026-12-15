@@ -23,7 +23,8 @@ export class BookingDetail {
   private readonly api = inject(BookingsApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload = new Subject<void>();
-  private readonly routeId = inject(ActivatedRoute).paramMap.pipe(
+  private readonly route = inject(ActivatedRoute);
+  private readonly routeId = this.route.paramMap.pipe(
     map(params => params.get('id') ?? ''),
     distinctUntilChanged()
   );
@@ -62,13 +63,14 @@ export class BookingDetail {
     const current = this.state();
     if (this.sending() || current.kind !== 'loaded') return;
     const { id } = current.booking;
+    const currentRouteId = this.route.snapshot.paramMap.get('id');
 
     this.actionError.set(null);
     this.statusMessage.set('');
     this.sending.set(true);
     const request = action === 'confirm' ? this.api.confirm(id) : this.api.cancel(id, this.reason.value.trim());
     request.pipe(
-      takeUntil(this.routeId.pipe(filter(nextId => nextId !== id))),
+      takeUntil(this.routeId.pipe(filter(nextId => nextId !== currentRouteId))),
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.sending.set(false))
     ).subscribe({

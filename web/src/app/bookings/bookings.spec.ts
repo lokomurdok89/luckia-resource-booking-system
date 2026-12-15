@@ -83,6 +83,63 @@ describe('Angular bookings routes and HTTP', () => {
     expect(view.querySelector('[data-status]')?.textContent).toContain('Pendiente');
   });
 
+  it('confirms when the detail URL has an uppercase UUID and the API returns lowercase', async () => {
+    const routeId = sample.id.toUpperCase();
+    const harness = await RouterTestingHarness.create('/bookings/' + routeId);
+    http.expectOne(api + '/' + routeId).flush(sample);
+    harness.detectChanges();
+
+    const view = harness.routeNativeElement!;
+    view.querySelector<HTMLButtonElement>('button.primary')!.click();
+    http.expectOne({ url: api + '/' + sample.id + '/confirm', method: 'POST' }).flush({
+      ...sample,
+      status: 'Confirmed',
+      confirmedAt: sample.createdAt
+    });
+    harness.detectChanges();
+    expect(view.querySelector('[data-status]')?.getAttribute('data-status')).toBe('Confirmed');
+  });
+
+  it('moves keyboard focus to results before the next page loads', async () => {
+    const harness = await RouterTestingHarness.create('/bookings?resourceId=Room-A');
+    http.expectOne(req => req.url === api).flush({
+      items: [sample], page: 1, pageSize: 10, totalCount: 30
+    });
+    harness.detectChanges();
+
+    const view = harness.routeNativeElement!;
+    const next = view.querySelectorAll<HTMLButtonElement>('.pagination button')[1];
+    next.focus();
+    expect(document.activeElement).toBe(next);
+    next.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(view.querySelector('.pagination')).toBeNull();
+    expect(document.activeElement).toBe(view.querySelector('#results-title'));
+
+    http.expectOne(req => req.url === api && req.params.get('page') === '2' &&
+      req.params.get('resourceId') === 'Room-A').flush({
+      items: [sample], page: 2, pageSize: 10, totalCount: 30
+    });
+    harness.detectChanges();
+    expect(document.activeElement).toBe(view.querySelector('#results-title'));
+  });
+
+  it('ignores a confirmation still in flight when the detail navigates to another booking', async () => {
+    const harness = await RouterTestingHarness.create('/bookings/' + sample.id);
+    http.expectOne(api + '/' + sample.id).flush(sample);
+    harness.detectChanges();
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button.primary')!.click();
+    const confirmation = http.expectOne({ url: api + '/' + sample.id + '/confirm', method: 'POST' });
+
+    const other = { ...sample, id: '3ebd8417-2a50-4a26-a19f-8f4423a55b24', resourceId: 'Room-B' };
+    await harness.navigateByUrl('/bookings/' + other.id);
+    expect(confirmation.cancelled).toBeTrue();
+    http.expectOne(api + '/' + other.id).flush(other);
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('#booking-title')?.textContent).toBe('Room-B');
+  });
+
   it('validates a past start and a reversed range locally before calling the API', async () => {
     const harness = await RouterTestingHarness.create('/bookings/new');
     const view = harness.routeNativeElement!;

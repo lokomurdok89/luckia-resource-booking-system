@@ -54,7 +54,7 @@
 </section>
 
 <section class="panel result-panel" aria-labelledby="results-title">
-  <h2 id="results-title" class="results-title">Resultados</h2>
+  <h2 #resultsHeading id="results-title" class="results-title" tabindex="-1">Resultados</h2>
   @let result = state();
   @if (result.kind === 'error') {
     <p class="problem" role="alert">{{ result.problem.message }}</p>
@@ -100,12 +100,12 @@
     </app-generic-table>
     @if (page) {
       <nav class="pagination" aria-label="Paginación de reservas">
-        <button type="button" [disabled]="page.page <= 1" (click)="changePage(page.page - 1)">Anterior</button>
+        <button type="button" [disabled]="page.page <= 1" (click)="changePage(page.page - 1, resultsHeading)">Anterior</button>
         <span role="status">Página {{ page.page }} · {{ page.totalCount }} reservas</span>
         <button
           type="button"
           [disabled]="page.page * page.pageSize >= page.totalCount"
-          (click)="changePage(page.page + 1)"
+          (click)="changePage(page.page + 1, resultsHeading)"
         >Siguiente</button>
       </nav>
     }
