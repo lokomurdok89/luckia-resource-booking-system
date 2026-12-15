@@ -87,13 +87,17 @@ const before = deadLetters();
 assert.ok(Number.isInteger(before));
 await publish('invalid-json');
 await waitFor('Invalid payload sent to DLQ', () => deadLetters() === before + 1);
+const incompleteId = randomUUID();
+await publish(JSON.stringify({ eventId: incompleteId, bookingId: booking.id, correlationId: correlation }));
+await waitFor('Incomplete V1 sent to DLQ', () => deadLetters() === before + 2);
+assert.equal(sql(`select count(*) from notifications.messages where event_id = '${incompleteId}'`), '0');
 
 // A valid message must take the retry path, unlike invalid JSON.
 const retryId = randomUUID();
 try {
   compose('stop', 'postgres');
   await publish(JSON.stringify({ ...JSON.parse(payload), eventId: retryId }));
-  await waitFor('Persistence failure sent to DLQ', () => deadLetters() === before + 2);
+  await waitFor('Persistence failure sent to DLQ', () => deadLetters() === before + 3);
   const failures = compose('logs', 'worker').split('\n')
     .filter(line => line.includes(retryId) && line.includes('attempt'));
   assert.equal(failures.length, 3);

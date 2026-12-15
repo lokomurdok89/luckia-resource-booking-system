@@ -32,7 +32,8 @@ services:
       - "127.0.0.1:${AMQP_PORT:-55672}:5672"
       - "127.0.0.1:${MANAGEMENT_PORT:-15672}:15672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # The first CLI call may create .erlang.cookie before the broker does.
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
       timeout: 10s
       retries: 24

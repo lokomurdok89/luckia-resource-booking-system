@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Bookings.Application;
 using Bookings.Contracts;
+using Npgsql;
 using Xunit;
 
 namespace Bookings.Api.IntegrationTests;
@@ -96,6 +97,42 @@ public sealed class BookingsHttpTests(ApiFixture factory) : IClassFixture<ApiFix
         {
             factory.Gate.Resource = null;
         }
+    }
+
+    [Fact]
+    public async Task Confirmation_waits_for_transaction_lock_on_its_resource()
+    {
+        using var client = factory.CreateClient();
+        var resource = "Locked-" + Guid.NewGuid().ToString("N");
+        var booking = await CreateAsync(client, resource, Start, Start.AddHours(1));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var ct = timeout.Token;
+        await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("ConnectionStrings__Bookings"));
+        await connection.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", connection, transaction);
+        hold.Parameters.Add(new NpgsqlParameter<string> { TypedValue = resource });
+        await hold.ExecuteNonQueryAsync(ct);
+
+        var confirmation = client.PostAsync($"/api/bookings/{booking.Id}/confirm", null, ct);
+        await using var waiting = new NpgsqlCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_locks
+                WHERE locktype = 'advisory' AND NOT granted
+                AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+            )
+            """, connection, transaction);
+        while (await waiting.ExecuteScalarAsync(ct) is false)
+        {
+            Assert.False(confirmation.IsCompleted, "Confirmation completed without waiting for the resource lock.");
+            await Task.Delay(50, ct);
+        }
+
+        Assert.Empty(await factory.OutboxKeysAsync(booking.Id));
+        await transaction.CommitAsync(ct);
+        using var response = await confirmation;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(BookingRoutes.Confirmed, Assert.Single(await factory.OutboxKeysAsync(booking.Id)));
     }
 
     [Fact]

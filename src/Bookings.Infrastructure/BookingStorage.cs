@@ -29,9 +29,17 @@ internal sealed class BookingUnitOfWork(BookingsDbContext db, BookingDomainEvent
     {
         var changed = db.ChangeTracker.Entries<Booking>().Where(x => x.Entity.DomainEvents.Count > 0)
             .Select(x => x.Entity).ToArray();
-        foreach (var booking in changed)
-            foreach (var domainEvent in booking.DomainEvents)
-                eventHandler.Handle(domainEvent);
+        foreach (var domainEvent in changed.SelectMany(x => x.DomainEvents))
+        {
+            if (domainEvent is BookingConfirmed confirmed)
+            {
+                // Distinct rows can both pass the overlap check; concurrent GiST inserts can deadlock.
+                var resource = confirmed.ResourceId.Value;
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock(hashtextextended({resource}, 0))", ct);
+            }
+            eventHandler.Handle(domainEvent);
+        }
 
         try
         {

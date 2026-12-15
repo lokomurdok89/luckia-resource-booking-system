@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Net.Sockets;
 using System.Text.Json;
 using Bookings.Contracts;
@@ -63,7 +64,7 @@ internal sealed class NotificationsConsumer(ConnectionFactory rabbit, Notificati
 
     private async Task ProcessAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken ct)
     {
-        var notification = Parse(delivery.RoutingKey, delivery.Body.Span);
+        var notification = Parse(delivery.RoutingKey, delivery.Body);
         if (notification is null)
         {
             logger.LogWarning("Rejected malformed booking event");
@@ -101,15 +102,23 @@ internal sealed class NotificationsConsumer(ConnectionFactory rabbit, Notificati
         await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, ct);
     }
 
-    private static Notification? Parse(string routingKey, ReadOnlySpan<byte> body)
+    private static Notification? Parse(string routingKey, ReadOnlyMemory<byte> body)
     {
         try
         {
+            using var document = JsonDocument.Parse(body);
+            var payload = document.RootElement;
+            if (payload.ValueKind != JsonValueKind.Object || !HasOffset(payload, "occurredAtUtc")
+                || !HasOffset(payload, "start") || !HasOffset(payload, "end"))
+                return null;
+
             var parsed = routingKey switch
             {
-                BookingRoutes.Confirmed when JsonSerializer.Deserialize<BookingConfirmedV1>(body, Json) is { } message =>
+                BookingRoutes.Confirmed when payload.Deserialize<BookingConfirmedV1>(Json) is { } message &&
+                    HasBookingFields(message.ResourceId, message.OccurredAtUtc, message.Start, message.End, message.CustomerEmail) =>
                     new Notification(message.EventId, message.BookingId, routingKey, message.CorrelationId),
-                BookingRoutes.Cancelled when JsonSerializer.Deserialize<BookingCancelledV1>(body, Json) is { } message =>
+                BookingRoutes.Cancelled when payload.Deserialize<BookingCancelledV1>(Json) is { } message &&
+                    HasBookingFields(message.ResourceId, message.OccurredAtUtc, message.Start, message.End, message.CustomerEmail) =>
                     new Notification(message.EventId, message.BookingId, routingKey, message.CorrelationId),
                 _ => null
             };
@@ -122,6 +131,17 @@ internal sealed class NotificationsConsumer(ConnectionFactory rabbit, Notificati
             return null;
         }
     }
+
+    private static bool HasOffset(JsonElement payload, string name) =>
+        payload.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+        && value.GetString() is { Length: >= 6 } date
+        && (date.EndsWith('Z') || (date[^6] is '+' or '-') && date[^3] == ':');
+
+    private static bool HasBookingFields(string? resource, DateTimeOffset occurredAt, DateTimeOffset start,
+        DateTimeOffset end, string? email) =>
+        !string.IsNullOrWhiteSpace(resource) && occurredAt != default && occurredAt.Offset == TimeSpan.Zero
+        && start != default && start < end && MailAddress.TryCreate(email, out var address)
+        && string.Equals(address.Address, email, StringComparison.Ordinal);
 
     private static async Task DeclareTopologyAsync(IChannel channel, CancellationToken ct)
     {
