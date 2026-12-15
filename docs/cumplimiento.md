@@ -1,8 +1,8 @@
 # Luckia · Matriz de cumplimiento
 
-Los resultados de la tabla corresponden a la última ejecución local, salvo donde se indica otra revisión. Los vídeos se grabaron sobre **bc9947b**, antes de ampliar las pruebas de Outbox y de actualización en segundo plano. [Arranque y comandos](../README.md#pruebas) · [Contrato](contract.md) · [Resumen de 1:15](demo/luckia-resumen.mp4) · [Grabación de 6:20](demo/luckia-demo.mp4).
+Las capturas del [resumen de 1:15](demo/luckia-resumen.mp4) corresponden a **bc9947b**. El cierre recoge las 60 pruebas verificadas en **8696dd0**. [Arranque](../README.md#arranque) · [Pruebas](../README.md#pruebas) · [Contrato](contract.md).
 
-**Cómo leer la evidencia:** «prueba» significa que se ejecutó la suite o el escenario indicado; «inspección» identifica código o documentación revisados sin atribuirles una prueba específica. Los minutos corresponden al vídeo de datos sintéticos. No se han ejecutado jobs en GitHub ni publicado el repositorio.
+**Cómo leer la evidencia:** «prueba» significa que se ejecutó la suite o el escenario indicado; «inspección» identifica código o documentación revisados sin atribuirles una prueba específica. Las marcas de tiempo corresponden al resumen. No se han ejecutado jobs en GitHub ni publicado el repositorio.
 
 ## Ejecución local
 
@@ -11,11 +11,11 @@ Los resultados de la tabla corresponden a la última ejecución local, salvo don
 | .NET Release | 38/38: dominio 11, aplicación 5, arquitectura 6, integración 16. Build sin errores ni advertencias. | `dotnet build Bookings.sln -c Release` y `node scripts/test.mjs -c Release --no-build` |
 | Angular | Build de producción y 18/18 pruebas con Chrome Headless | `npm --prefix web ci`, `npm --prefix web run build`, `npm --prefix web test` |
 | Navegador | 4/4 Playwright con Chrome y la API real en Compose. | [Preparar navegador](../README.md#pruebas) y `node scripts/e2e.mjs` |
-| Telemetría | Jaeger devolvió un árbol conectado HTTP → productor → consumidor de dos servicios. También se observó tras recuperar el broker. | [Comprobación automática](../scripts/e2e.mjs) y vídeo 04:31 |
+| Telemetría | Jaeger devolvió un árbol conectado HTTP → productor → consumidor de dos servicios. También se observó tras recuperar el broker. | [Comprobación automática](../scripts/e2e.mjs) y resumen 01:01 |
 | Resiliencia | HTTP 200 con 1 pendiente; publicación y persistencia a los 709 ms de iniciar el sondeo tras restaurar el broker. Duplicado detectado en 372 ms, 1 fila. JSON inválido, V1 incompleto y fallo de escritura a DLQ; 3 intentos para el último. | [Ensayo aislado](../scripts/verify-messaging.mjs). Son tiempos observados, no garantías. |
 | Rechazo de publicación | Una ruta sin enlace deja pendientes dos eventos de esa reserva; otra avanza. Tras corregir la ruta y adelantar el reloj de prueba, se reciben ambos en orden sin reiniciar la API. | [OutboxRejectionTests](../tests/Bookings.Api.IntegrationTests/Messaging/OutboxRejectionTests.cs) con PostgreSQL y RabbitMQ reales. |
 | Entrega limpia | En **bc9947b**: seis servicios; tres semillas futuras con los mismos IDs tras reiniciar la API. Swagger con 5 operaciones, preflight CORS y health correctos. | Exportación `git archive`, sin `.env` ni artefactos de build, e instrucciones del [README](../README.md#arranque) con puertos y volúmenes independientes. |
-| Pipeline | [Workflow](../.github/workflows/ci.yml) validado con actionlint 1.7.7. Los comandos de build y comprobación pasaron localmente. | GitHub Actions necesita un remoto y una ejecución posterior. El vídeo muestra el YAML y resultados locales, no un job remoto. |
+| Pipeline | [Workflow](../.github/workflows/ci.yml) validado con actionlint 1.7.7. Los comandos de build y comprobación pasaron localmente. | GitHub Actions necesita un remoto y una ejecución posterior. |
 
 En el host de validación se agotaron las subredes automáticas de Docker. Para las pilas nuevas se usaron subredes privadas libres mediante overrides de red locales, sin cambios en los servicios distribuidos ni en las redes existentes. Las pruebas con servicios externos requieren Docker. Es una exportación limpia en el mismo equipo, no una reinstalación del sistema operativo.
 
@@ -29,7 +29,7 @@ En el host de validación se agotaron las subredes automáticas de Docker. Para 
 | F3 | [Confirmación](../src/Bookings.Application/Features/Bookings/ConfirmBooking/). Pruebas CA2–4 y B4. |
 | F4 | [Cancelación](../src/Bookings.Application/Features/Bookings/CancelBooking/) desde Pending o Confirmed; motivo opcional y estado terminal. [Prueba de dominio](../tests/Bookings.Domain.Tests/Entities/BookingTests.cs) y CA5. |
 | F5 | [Rutas](../web/src/main.ts) y [detalle](../web/src/app/features/bookings/detail/). Rango local, cliente, badge, timestamps y acciones por estado. CA7–8. |
-| F6 | [Publicador](../src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs) y [consumidor independiente](../src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs). Log estructurado e inserción de confirmación y cancelación. Vídeo 03:19. |
+| F6 | [Publicador](../src/Bookings.Infrastructure/Messaging/OutboxPublisher.cs) y [consumidor independiente](../src/Bookings.Notifications.Worker/Messaging/NotificationsConsumer.cs). Log estructurado e inserción de confirmación y cancelación. |
 | Estados y errores | [Booking](../src/Bookings.Domain/Entities/Booking.cs) solo cambia por Create, Confirm o Cancel. [Excepciones tipadas](../src/Bookings.Domain/Exceptions/). Pruebas de transición terminal, precedencia del estado inválido y ausencia de evento si hay conflicto. |
 | Fechas y cliente | [Objetos de valor](../src/Bookings.Domain/ValueObjects/), [validación](../src/Bookings.Application/Features/Bookings/CreateBooking/CreateBookingValidator.cs) y [conversión HTTP](../src/Bookings.Api/Serialization/OffsetDateJsonConverter.cs). Nombre 1–100, correo válido, reloj inyectado, inicio futuro, fin posterior y offset requerido. [Pruebas de rangos](../tests/Bookings.Domain.Tests/ValueObjects/DateRangeTests.cs) y [HTTP](../tests/Bookings.Api.IntegrationTests/Http/BookingsHttpTests.cs) comprueban UTC y extremos. |
 | Solape | [Specification](../src/Bookings.Domain/Specifications/ConfirmedOverlappingBookingSpec.cs) y [pruebas](../tests/Bookings.Domain.Tests/Specifications/ConfirmedOverlappingBookingSpecTests.cs). Solo otra Confirmed del mismo recurso; intervalos semiabiertos, sin bloquear Pending ni franjas adyacentes. |
@@ -52,22 +52,22 @@ En el host de validación se agotaron las subredes automáticas de Docker. Para 
 
 ## §10 · Criterios de aceptación
 
-Las referencias E2E corresponden al [recorrido funcional](../web/e2e/bookings-workflow.spec.ts) y WAF a las [pruebas HTTP](../tests/Bookings.Api.IntegrationTests/Http/BookingsHttpTests.cs). Todos los escenarios siguientes se verificaron localmente.
+Las referencias E2E corresponden al [recorrido funcional](../web/e2e/bookings-workflow.spec.ts) y WAF a las [pruebas HTTP](../tests/Bookings.Api.IntegrationTests/Http/BookingsHttpTests.cs). Los escenarios CA1–CA11 tienen evidencia local en la ronda actual. Para CA12 se distingue la revisión utilizada.
 
 | ID | Resultado observado | Evidencia |
 | --- | --- | --- |
 | CA1 | 201, Location, Pending y aparición en listado | E2E alta y [fixture](../web/e2e/bookings-fixture.ts) |
-| CA2 | 200 Confirmed, BookingConfirmedV1 publicado y notificación persistida | WAF, [Worker](../scripts/verify-messaging.mjs), vídeo 03:19 |
-| CA3 | 10:30–11:30 contra 10:00–11:00: 409 booking.overlap, Pending y sin Outbox de la perdedora | WAF y vídeo 02:18 |
+| CA2 | 200 Confirmed, BookingConfirmedV1 publicado y notificación persistida | WAF, [Worker](../scripts/verify-messaging.mjs) y resumen 00:53 |
+| CA3 | 10:30–11:30 contra 10:00–11:00: 409 booking.overlap, Pending y sin Outbox de la perdedora | WAF y resumen 00:04 |
 | CA4 | 11:00–12:00 se confirma después de 10:00–11:00 | WAF y E2E solape/adyacencia |
-| CA5 | Cancelar de nuevo: 422 booking.invalid_transition, permanece Cancelled | E2E y petición directa en vídeo |
+| CA5 | Cancelar de nuevo: 422 booking.invalid_transition, permanece Cancelled | [E2E con una segunda petición de cancelación](../web/e2e/bookings-workflow.spec.ts) |
 | CA6 | El formulario valida inicio y fin localmente. La API devuelve 400 con errores por campo y el formulario los vincula a cada control mediante `aria-describedby`. | WAF y [Playwright](../web/e2e/bookings-workflow.spec.ts). Para probar la respuesta del servidor sin que bloquee el envío la validación local, se desfasa el reloj del navegador y se altera solo `end` en el POST saliente. La API real genera ambos errores; el alta posterior se envía sin alterar. |
-| CA7 | Cabecera, filas, vacío, clic y Enter emiten el elemento y permiten navegar | GenericTable y E2E |
+| CA7 | Cabecera, filas y vacío. La tabla emite el elemento con clic o Enter. | Karma: renderizado y emisión. Playwright: navegación con Enter y API real. |
 | CA8 | Detalle muestra conflicto y conserva Pending | E2E y prueba de componente |
-| CA9 | Intersección por rango y recurso, dos órdenes, páginas y recarga con URL intacta | WAF, E2E y vídeo 01:38 |
-| CA10 | Confirmación 200 con el broker detenido; fila pendiente y entrega tras restaurar | [Ensayo](../scripts/verify-messaging.mjs) y vídeo 03:47 |
+| CA9 | Intersección por rango y recurso, dos órdenes, páginas y recarga con URL intacta | WAF y [E2E de filtros y paginación](../web/e2e/bookings-workflow.spec.ts) |
+| CA10 | Confirmación 200 con el broker detenido; fila pendiente y entrega tras restaurar | [Ensayo](../scripts/verify-messaging.mjs) y resumen 00:41 |
 | CA11 | Mismo EventId reinyectado y consumido de nuevo; una sola notificación | Mismo ensayo: comprueba log de duplicado y conteo SQL |
-| CA12 | Arranque sin artefactos locales, semillas futuras, reinicio y navegador real | Exportación aislada descrita arriba y [semilla](../src/Bookings.Infrastructure/Persistence/Seeders/BookingDemoSeeder.cs) |
+| CA12 | En `bc9947b` se comprobó la exportación limpia. En `8696dd0` se actualizó la instalación conservando los volúmenes y se repitió E2E. | [Semilla](../src/Bookings.Infrastructure/Persistence/Seeders/BookingDemoSeeder.cs). Falta repetir el arranque de esta revisión en otra máquina limpia. |
 
 ## §§11–13 · Entrega, bonus y evaluación
 
@@ -76,7 +76,7 @@ Las referencias E2E corresponden al [recorrido funcional](../web/e2e/bookings-wo
 | B1 · SignalR | Verificado. [Hub](../src/Bookings.Api/Realtime/), [cliente](../web/src/app/features/bookings/booking-updates.ts), [dos pestañas](../web/e2e/bookings-live.spec.ts), [pruebas de envío y origen](../tests/Bookings.Api.IntegrationTests/Realtime/) y [reconexión](../web/src/app/features/bookings/booking-updates.spec.ts). [Pruebas de recuperación de lectura](../web/src/app/features/bookings/bookings.spec.ts): un reintento transitorio, aviso, datos y borrador conservados, sin repetir el POST. En un ensayo adicional con Chrome sobre **bc9947b** se detuvo y arrancó la API de la copia limpia: dos handshakes, un cierre de socket, una única navegación y cambio a Confirmed tras reconectar. |
 | B2 · Arquitectura | Verificado. NetArchTest y lista de referencias permitidas aplicada a ensamblados y ProjectReference, incluso sin uso. Véase §4. |
 | B3 · OpenTelemetry | Verificado. [Contexto AMQP](../src/Bookings.Messaging/BookingTracing.cs), [WAF hasta el broker](../tests/Bookings.Api.IntegrationTests/Messaging/OutboxTracingTests.cs), [Jaeger hasta el Worker](../scripts/e2e.mjs). |
-| B4 · Concurrencia | Verificado. [Tres pruebas](../tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs): barrera tras la consulta de solape, bloqueo de recurso y mismo ID. Dos IDs incompatibles: 200/409, una Confirmed con evento y una Pending sin evento. Vídeo 04:52. |
+| B4 · Concurrencia | Verificado. [Tres pruebas](../tests/Bookings.Api.IntegrationTests/Persistence/BookingConcurrencyTests.cs): barrera tras la consulta de solape, bloqueo de recurso y mismo ID. Dos IDs incompatibles: 200/409, una Confirmed con evento y una Pending sin evento. Resumen 00:29. |
 | B5 · CI y E2E | Implementado. [GitHub Actions](../.github/workflows/ci.yml) con build, tests y navegador; [Playwright](../web/e2e/) ejecutado localmente. La ejecución alojada queda pendiente de publicación autorizada. |
 
 **§11.** [README](../README.md): variante Angular, comandos, semillas, estructura, dos diagramas Mermaid, topología, declaración de IA, límites y mejoras. [Cinco mini-ADR](../README.md#decisiones): validación, mediador, solape, Outbox y tabla. [Compose](../docker-compose.yml) incluye consola, API, Worker, web y Jaeger. Historial incremental consultable con `git log --oneline`. No hay acceso remoto del evaluador en esta entrega local.
